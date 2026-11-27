@@ -39,6 +39,38 @@ struct FilaJuez {
 };
 
 /**
+ * @brief Una fila del CSV de escenarios: tamaño, grafo de navegación y red de recarga de un
+ * escenario. No depende del algoritmo. Permite comparar escenarios entre sí, por ejemplo el
+ * costo de la red mínima de soporte (RF12) o cómo crece el grafo con la entrada.
+ */
+struct FilaEscenario {
+    std::string escenario;
+    Categoria categoria = Categoria::SMALL;
+    int clientes = 0;
+    int estaciones = 0;
+    int obstaculos = 0;
+    int verticesObstaculos = 0;
+    int nodosGrafo = 0;              // Grafo de visibilidad (RF05)
+    int aristasGrafo = 0;
+    double preparacionMs = 0.0;      // Grafo de visibilidad, matriz de Dijkstra (RF06) y red de recarga
+    double bateria = 0.0;
+    double autonomiaMinima = 0.0;    // Búsqueda binaria (RF10)
+    double costoRedSoporte = 0.0;    // Árbol de expansión mínima de la base y las estaciones (RF12)
+    double tramoMaximoRed = 0.0;     // Su arista más larga
+    int estacionesCriticas = 0;      // Puntos de articulación de la red de recarga (RF11)
+    int excluidosObstaculos = 0;     // Clientes separados de la base (DFS, RF11)
+    int excluidosBateria = 0;        // Clientes con 2·dRecarga > B
+};
+
+/**
+ * @brief Todo lo que produce una ejecución del juez: una fila por ruta y una por escenario.
+ */
+struct ResultadoBenchmark {
+    std::vector<FilaJuez> rutas;
+    std::vector<FilaEscenario> escenarios;
+};
+
+/**
  * @brief Una fila del ranking de una categoría.
  */
 struct FilaRanking {
@@ -85,9 +117,11 @@ namespace Juez {
      * y en los adversariales. Guarda cada ruta en carpetaRutas y escribe el avance en registro.
      * La memoria de cada ruta es la dinámica que usó su caso por encima de la que ya estaba
      * reservada al empezarlo (UsoMemoria.hpp), así que no depende de lo ejecutado antes.
+     * La fila de cada escenario se calcula después de sus rutas, así que no suma a su tiempo
+     * ni a su memoria.
      */
-    std::vector<FilaJuez> ejecutar(const std::vector<std::string>& archivosEscenario, const std::string& carpetaRutas,
-                                   std::ostream& registro);
+    ResultadoBenchmark ejecutar(const std::vector<std::string>& archivosEscenario, const std::string& carpetaRutas,
+                                std::ostream& registro);
 
     /**
      * @brief Ranking por categoría: más casos OK, luego menor gap medio, luego menor tiempo medio.

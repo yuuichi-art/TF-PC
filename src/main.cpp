@@ -232,10 +232,12 @@ void ejecutarJuez() {
 
     const std::string salida = "output/judge";
     std::cout << "  Ejecutando " << archivos.size() << " escenarios de menor a mayor...\n" << std::flush;
-    std::vector<FilaJuez> filas = Juez::ejecutar(archivos, salida + "/routes", std::cout);
+    ResultadoBenchmark resultado = Juez::ejecutar(archivos, salida + "/routes", std::cout);
+    const std::vector<FilaJuez>& filas = resultado.rutas;
     std::vector<FilaRanking> ranking = Juez::armarRanking(filas);
     Exportador::guardarResultadosCsv(filas, salida + "/results.csv");
     Exportador::guardarRankingCsv(ranking, salida + "/ranking.csv");
+    Exportador::guardarEscenariosCsv(resultado.escenarios, salida + "/escenarios.csv");
 
     int ok = 0, wa = 0, tle = 0, mle = 0;
     for (const FilaJuez& fila : filas) {
@@ -249,7 +251,8 @@ void ejecutarJuez() {
     std::cout << "  Ranking por categoria (mas casos OK, luego menor gap medio, luego menor tiempo):";
     imprimirRanking(ranking);
     std::cout << "\n  Resultados en " << salida << "/results.csv, ranking en " << salida
-              << "/ranking.csv y rutas en " << salida << "/routes/\n";
+              << "/ranking.csv, escenarios (grafo y red de recarga) en " << salida
+              << "/escenarios.csv y rutas en " << salida << "/routes/\n";
 }
 
 // ---------------------------------------------------------------------------------------------

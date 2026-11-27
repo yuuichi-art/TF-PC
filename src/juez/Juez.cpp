@@ -165,8 +165,46 @@ std::vector<std::string> buscarEscenarios(const std::string& carpeta) {
 
 namespace {
 
-// Resuelve un escenario con cada algoritmo, guarda y verifica cada ruta, y le da veredicto y gap.
-std::vector<FilaJuez> juzgarEscenario(const Escenario& s, const std::string& carpetaRutas) {
+// Lo que el juez obtiene de un escenario: sus rutas juzgadas y su descripción.
+struct CasoJuzgado {
+    std::vector<FilaJuez> rutas;
+    FilaEscenario escenario;
+};
+
+// Tamaño, grafo y red de recarga del escenario, con lo que el solver ya preparó.
+FilaEscenario describirEscenario(const Escenario& s, const SolverMision& solver) {
+    FilaEscenario fila;
+    fila.escenario = s.nombre;
+    fila.categoria = s.categoria;
+    fila.clientes = s.numClientes();
+    fila.estaciones = s.numEstaciones();
+    fila.obstaculos = s.numObstaculos();
+    fila.verticesObstaculos = s.totalVerticesObstaculos();
+    fila.nodosGrafo = solver.mision().grafo().numNodos();
+    fila.aristasGrafo = solver.mision().grafo().numAristas();
+    fila.preparacionMs = solver.preparacionMs();
+    fila.bateria = s.bateria;
+    fila.autonomiaMinima = RedRecarga::autonomiaMinima(solver.mision());
+
+    std::vector<int> nodosSoporte;
+    ArbolMinimo soporte = RedRecarga::arbolSoporte(solver.mision(), nodosSoporte);
+    fila.costoRedSoporte = soporte.costo;
+    fila.tramoMaximoRed = soporte.aristaMaxima;
+    fila.estacionesCriticas = static_cast<int>(solver.red().estacionesCriticas().size());
+
+    for (const ClienteExcluido& cliente : solver.excluidos()) {
+        if (cliente.motivo == "OBSTACLES") {
+            ++fila.excluidosObstaculos;
+        } else {
+            ++fila.excluidosBateria;
+        }
+    }
+    return fila;
+}
+
+// Resuelve un escenario con cada algoritmo, guarda y verifica cada ruta, le da veredicto y gap,
+// y al final describe el escenario.
+CasoJuzgado juzgarEscenario(const Escenario& s, const std::string& carpetaRutas) {
     // Memoria de una ruta: lo máximo que se usó por encima de la del inicio del caso, en la
     // preparación o en la resolución. Igual que el tiempo, cuenta como si se resolviera sola.
     double memoriaInicio = memoriaActualMB();
@@ -217,7 +255,7 @@ std::vector<FilaJuez> juzgarEscenario(const Escenario& s, const std::string& car
         fila.gapMejor = esOk ? porcentajeSobre(fila.costo, mejor) : NO_DISPONIBLE;
         fila.gapCota = esOk ? porcentajeSobre(fila.costo, cota) : NO_DISPONIBLE;
     }
-    return filas;
+    return {filas, describirEscenario(s, solver)};
 }
 
 // Avance en consola: una línea por caso y el motivo de cada ruta que no dio OK.
@@ -244,20 +282,21 @@ void imprimirCaso(std::ostream& registro, size_t numero, size_t total, const Esc
 
 } // namespace
 
-std::vector<FilaJuez> ejecutar(const std::vector<std::string>& archivosEscenario, const std::string& carpetaRutas,
-                               std::ostream& registro) {
+ResultadoBenchmark ejecutar(const std::vector<std::string>& archivosEscenario, const std::string& carpetaRutas,
+                            std::ostream& registro) {
     std::vector<Escenario> escenarios;
     for (const std::string& archivo : archivosEscenario) escenarios.push_back(ArchivoEscenario::cargar(archivo));
     std::stable_sort(escenarios.begin(), escenarios.end(),
                      [](const Escenario& a, const Escenario& b) { return tamanoDe(a) < tamanoDe(b); });
 
-    std::vector<FilaJuez> filas;
+    ResultadoBenchmark resultado;
     for (size_t i = 0; i < escenarios.size(); ++i) {
-        std::vector<FilaJuez> filasCaso = juzgarEscenario(escenarios[i], carpetaRutas);
-        imprimirCaso(registro, i + 1, escenarios.size(), escenarios[i], filasCaso);
-        filas.insert(filas.end(), filasCaso.begin(), filasCaso.end());
+        CasoJuzgado caso = juzgarEscenario(escenarios[i], carpetaRutas);
+        imprimirCaso(registro, i + 1, escenarios.size(), escenarios[i], caso.rutas);
+        resultado.rutas.insert(resultado.rutas.end(), caso.rutas.begin(), caso.rutas.end());
+        resultado.escenarios.push_back(caso.escenario);
     }
-    return filas;
+    return resultado;
 }
 
 std::vector<FilaRanking> armarRanking(const std::vector<FilaJuez>& filas) {

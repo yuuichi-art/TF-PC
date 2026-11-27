@@ -202,7 +202,8 @@ void probarEjecucionCompleta(const std::string& carpeta) {
     const std::string salida = "tmp_prueba_judge";
     std::filesystem::remove_all(salida);
     std::ostringstream registro;
-    std::vector<FilaJuez> filas = Juez::ejecutar(archivos, salida + "/routes", registro);
+    ResultadoBenchmark resultado = Juez::ejecutar(archivos, salida + "/routes", registro);
+    const std::vector<FilaJuez>& filas = resultado.rutas;
 
     // 5 casos x 6 algoritmos (en los adversariales el exacto sí corre).
     assert(filas.size() == 30);
@@ -228,6 +229,25 @@ void probarEjecucionCompleta(const std::string& carpeta) {
     assert(texto.rfind("escenario,categoria,clientes,algoritmo,veredicto,costo,recargas,excluidos,tiempo_ms,"
                        "memoria_mb,gap_mejor,gap_cota\n", 0) == 0);
     assert(std::count(texto.begin(), texto.end(), '\n') == 31);
+
+    // Una fila por escenario, con las exclusiones que describe data/adversarial/README.md.
+    assert(resultado.escenarios.size() == 5);
+    for (const FilaEscenario& fila : resultado.escenarios) {
+        assert(fila.nodosGrafo > fila.clientes + fila.estaciones);   // Incluye vértices de obstáculos
+        assert(fila.aristasGrafo > 0 && fila.costoRedSoporte >= 0);
+        int obstaculosEsperados = fila.escenario == "adv_enclosed" ? 1 : 0;
+        int bateriaEsperados = fila.escenario == "adv_unreachable_battery" ? 1 : 0;
+        assert(fila.excluidosObstaculos == obstaculosEsperados);
+        assert(fila.excluidosBateria == bateriaEsperados);
+        // Hay excluidos por batería justo cuando la autonomía mínima supera la del escenario.
+        assert(fila.autonomiaMinima > 0);
+        assert((fila.excluidosBateria > 0) == (fila.autonomiaMinima > fila.bateria));
+    }
+    std::ostringstream csvEscenarios;
+    Exportador::escribirEscenariosCsv(resultado.escenarios, csvEscenarios);
+    std::string textoEscenarios = csvEscenarios.str();
+    assert(textoEscenarios.rfind("escenario,categoria,clientes,estaciones,", 0) == 0);
+    assert(std::count(textoEscenarios.begin(), textoEscenarios.end(), '\n') == 6);
 
     std::vector<FilaRanking> ranking = Juez::armarRanking(filas);
     assert(ranking.size() == 6 && ranking.front().posicion == 1 && ranking.back().posicion == 6);

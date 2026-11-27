@@ -35,7 +35,7 @@ Registro de las decisiones acordadas por el grupo. Si una decisión cambia, se a
 | RF09 Autonomía | Los solvers deciden el orden; un paso común inserta las recargas y da el costo real (ver sección 4) | Implementado |
 | RF10 Búsqueda binaria | Menor autonomía con la que la red de recarga permite atender a todos los clientes (ver sección 4) | Implementado |
 | RF11 Análisis estructural | DFS: componentes conexas (clientes inalcanzables) y puntos de articulación (Tarjan) en la red de recarga | Implementado |
-| RF12 Red mínima | Prim entre la base y las estaciones | Implementado |
+| RF12 Red mínima | Prim entre la base y las estaciones; `escenarios.csv` compara su costo entre escenarios | Implementado |
 | RF13 Datasets | Generador con semilla, casos aleatorios y adversariales | Implementado |
 | RF14 Juez | Verificación de rutas, tiempo, memoria y gap | Implementado |
 | RF15 Exportación | TXT y CSV; SVG al final | Implementado |
@@ -124,7 +124,8 @@ Detalles del juez:
 - La verificación usa solo la ruta, el escenario y la geometría, y comprueba además que cada punto etiquetado está en las coordenadas del escenario y que el costo, las recargas y el orden informados coinciden con la trayectoria. Cada exclusión se confirma con el grafo de misión (DFS para `OBSTACLES`, 2·dRecarga > B para `BATTERY`).
 - Precedencia de veredictos: WA si la ruta no es válida; si es válida, TLE si excede el tiempo, MLE si excede la memoria y OK en otro caso.
 - `gap_mejor` es el porcentaje sobre la ruta OK más corta del caso. `gap_cota` es el porcentaje sobre el árbol de expansión mínima de la base y los clientes atendibles, que nunca supera al óptimo; es un máximo garantizado de cuánto se aleja la ruta del óptimo.
-- Salidas: `output/judge/results.csv`, `output/judge/ranking.csv` y una ruta por caso y algoritmo en `output/judge/routes/`.
+- Salidas: `output/judge/results.csv`, `output/judge/ranking.csv`, `output/judge/escenarios.csv` y una ruta por caso y algoritmo en `output/judge/routes/`.
+- `escenarios.csv` describe cada escenario, sin depender del algoritmo: tamaño del grafo de navegación, tiempo de preparación, autonomía mínima, red mínima de soporte, estaciones críticas y excluidos por motivo. Sirve para comparar escenarios entre sí, como pide RF12 con el costo de infraestructura. Se calcula después de las rutas del caso, así que no suma a su tiempo ni a su memoria.
 
 El exacto y la búsqueda local iterada optimizan el costo con recargas (§3): en Small, ninguna técnica le gana al exacto.
 
@@ -181,6 +182,10 @@ Resultados del juez (CSV), una fila por escenario y algoritmo:
 `escenario,categoria,clientes,algoritmo,veredicto,costo,recargas,excluidos,tiempo_ms,memoria_mb,gap_mejor,gap_cota`
 
 Ranking del juez (CSV): `categoria,posicion,algoritmo,casos_ok,casos,gap_medio,tiempo_medio_ms`.
+
+Escenarios del juez (CSV), una fila por escenario:
+
+`escenario,categoria,clientes,estaciones,obstaculos,vertices_obstaculos,nodos_grafo,aristas_grafo,preparacion_ms,bateria,autonomia_minima,costo_red_soporte,tramo_max_red,estaciones_criticas,excluidos_obstaculos,excluidos_bateria`
 
 Dibujo de la ruta (SVG, junto al TXT al resolver un escenario desde el menú). Muestra obstáculos en gris, la trayectoria en azul, la base como cuadrado rojo, las estaciones como triángulos verdes, los clientes como puntos y los excluidos como cruces rojas, con título y leyenda. Con más de 40 clientes se omiten las etiquetas para que se lea. Es solo visualización: la validación oficial es la del juez.
 

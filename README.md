@@ -148,7 +148,7 @@ El programa se ejecuta desde la raíz del proyecto, porque las rutas por defecto
 | --- | --- |
 | 1. Generar datasets | Crea las semillas 1..N de cada categoría y el peor caso `extreme_max` en `data/generated/`, con la batería calculada por búsqueda binaria. |
 | 2. Resolver un escenario | Lee un escenario, deja elegir el algoritmo, muestra costo, recargas, excluidos, tiempo y memoria, y exporta la ruta en `output/` como TXT y como dibujo SVG, que se abre con cualquier navegador. |
-| 3. Ejecutar juez y benchmark | Corre todos los algoritmos sobre los escenarios de una carpeta (y los adversariales), verifica cada ruta, da veredictos OK/WA/TLE/MLE, calcula el gap y muestra el ranking por categoría. Guarda `output/judge/results.csv`, `output/judge/ranking.csv` y las rutas. La memoria de cada ruta es la memoria dinámica pico de su caso. |
+| 3. Ejecutar juez y benchmark | Corre todos los algoritmos sobre los escenarios de una carpeta (y los adversariales), verifica cada ruta, da veredictos OK/WA/TLE/MLE, calcula el gap y muestra el ranking por categoría. Guarda `output/judge/results.csv`, `output/judge/ranking.csv`, `output/judge/escenarios.csv` (grafo y red de recarga de cada escenario) y las rutas. La memoria de cada ruta es la memoria dinámica pico de su caso. |
 | 4. Analizar red de recarga | Muestra estaciones alcanzables, estaciones críticas (puntos de articulación), red mínima de soporte y autonomía mínima. |
 
 Con MinGW el ejecutable se enlaza estático, así que funciona en otra PC con Windows sin instalar nada. Si el programa se recibe ya compilado, `geodrone.exe` está en la carpeta raíz y se abre desde ahí (con doble clic o desde una consola), para que encuentre `data/`.

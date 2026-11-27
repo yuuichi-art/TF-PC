@@ -66,6 +66,27 @@ void guardarResultadosCsv(const std::vector<FilaJuez>& filas, const std::string&
     if (!archivo) throw std::runtime_error("error al escribir el archivo " + nombreArchivo);
 }
 
+void escribirEscenariosCsv(const std::vector<FilaEscenario>& filas, std::ostream& salida) {
+    salida << "escenario,categoria,clientes,estaciones,obstaculos,vertices_obstaculos,nodos_grafo,aristas_grafo,"
+           "preparacion_ms,bateria,autonomia_minima,costo_red_soporte,tramo_max_red,estaciones_criticas,"
+           "excluidos_obstaculos,excluidos_bateria\n";
+    salida << std::fixed << std::setprecision(3);
+    for (const FilaEscenario& fila : filas) {
+        salida << fila.escenario << ',' << nombreCategoria(fila.categoria) << ',' << fila.clientes << ','
+            << fila.estaciones << ',' << fila.obstaculos << ',' << fila.verticesObstaculos << ','
+            << fila.nodosGrafo << ',' << fila.aristasGrafo << ',' << fila.preparacionMs << ','
+            << fila.bateria << ',' << fila.autonomiaMinima << ',' << fila.costoRedSoporte << ','
+            << fila.tramoMaximoRed << ',' << fila.estacionesCriticas << ','
+            << fila.excluidosObstaculos << ',' << fila.excluidosBateria << '\n';
+    }
+}
+
+void guardarEscenariosCsv(const std::vector<FilaEscenario>& filas, const std::string& nombreArchivo) {
+    std::ofstream archivo = ArchivoEscenario::abrirParaEscribir(nombreArchivo);
+    escribirEscenariosCsv(filas, archivo);
+    if (!archivo) throw std::runtime_error("error al escribir el archivo " + nombreArchivo);
+}
+
 void escribirRankingCsv(const std::vector<FilaRanking>& ranking, std::ostream& salida) {
     salida << "categoria,posicion,algoritmo,casos_ok,casos,gap_medio,tiempo_medio_ms\n";
     salida << std::fixed << std::setprecision(3);
