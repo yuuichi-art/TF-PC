@@ -1,4 +1,5 @@
 #include "SolverHeuristico.hpp"
+#include "PlanificadorRecargas.hpp"
 #include "../grafo/ArbolMinimo.hpp"
 #include "../escenario/Aleatorio.hpp"
 
@@ -33,6 +34,12 @@ std::vector<int> doblePuente(const std::vector<int>& orden, std::mt19937_64& rng
     resultado.insert(resultado.end(), orden.begin() + p1, orden.begin() + p2);      // B
     resultado.insert(resultado.end(), orden.begin() + p3, orden.end());             // D
     return resultado;
+}
+
+// Costo real del orden: distancia volada con las recargas insertadas (infinito si no hay ruta).
+double costoConRecargas(const PlanificadorRecargas& planificador, const std::vector<int>& orden) {
+    PlanRecargas plan = planificador.planificar(orden);
+    return plan.factible ? plan.costo : INF;
 }
 
 } // namespace
@@ -129,13 +136,16 @@ bool aplicar2Opt(const std::vector<std::vector<double>>& distancias, int base, s
     return terminado;
 }
 
-ResultadoBusquedaIterada busquedaLocalIterada(const std::vector<std::vector<double>>& distancias, int base,
+ResultadoBusquedaIterada busquedaLocalIterada(const PlanificadorRecargas& planificador,
                                               const std::vector<int>& ordenInicial, uint64_t semilla,
                                               int maxIteraciones, Reloj::time_point limite) {
+    const auto& distancias = planificador.mision().distancias();
+    int base = planificador.mision().claveBase();
+
     ResultadoBusquedaIterada resultado;
     resultado.orden = ordenInicial;
     resultado.cortadaPorTiempo = !aplicar2Opt(distancias, base, resultado.orden, limite);
-    double mejorCosto = costoCiclo(distancias, base, resultado.orden);
+    double mejorCosto = costoConRecargas(planificador, resultado.orden);
 
     // Double-bridge necesita al menos 4 clientes para cortar la ruta en cuatro tramos.
     if (resultado.orden.size() < 4) return resultado;
@@ -152,7 +162,7 @@ ResultadoBusquedaIterada busquedaLocalIterada(const std::vector<std::vector<doub
             resultado.cortadaPorTiempo = true;   // La candidata quedó a medias: no se considera
             break;
         }
-        double costo = costoCiclo(distancias, base, candidato);
+        double costo = costoConRecargas(planificador, candidato);
         if (costo < mejorCosto - MEJORA_MINIMA) {
             resultado.orden = std::move(candidato);
             mejorCosto = costo;

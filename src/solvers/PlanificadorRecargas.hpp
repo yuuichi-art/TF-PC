@@ -19,8 +19,21 @@ struct PlanRecargas {
 };
 
 /**
- * @brief Inserción de recargas sobre un orden de clientes ya decidido (docs/decisiones.md §3:
- * los solvers deciden el orden y este paso común agrega las recargas).
+ * @brief Estado del dron a mitad de ruta: dónde está, cuánta batería le queda y lo volado hasta ahí.
+ * Las decisiones del planificador dependen solo de la posición, la batería y el siguiente
+ * destino, así que con este estado se puede extender una ruta parcial tramo a tramo.
+ */
+struct EstadoVuelo {
+    int posicion = 0;          // Clave del nodo actual
+    double bateria = 0.0;
+    double costo = 0.0;        // Distancia volada, con los desvíos a recargar
+    int recargas = 0;
+};
+
+/**
+ * @brief Inserción de recargas sobre un orden de clientes (docs/decisiones.md §3): los solvers
+ * deciden el orden y este paso común agrega las recargas. El costo que da es el costo real de
+ * la ruta, el que optimizan el exacto y la búsqueda local iterada y el que compara el juez.
  *
  * Regla greedy segura (docs/decisiones.md §4): antes de cada tramo se comprueba que, al
  * llegar al destino, quede batería para alcanzar su recarga más cercana (dRecarga).
@@ -48,9 +61,26 @@ public:
     // ordenClientes: claves de los clientes en el orden de visita (sin la base).
     PlanRecargas planificar(const std::vector<int>& ordenClientes) const;
 
+    // En la base, con la batería llena y nada volado.
+    EstadoVuelo estadoInicial() const;
+
+    /**
+     * @brief Un paso de planificar: vuela desde estado.posicion hasta destino con la regla de
+     * arriba, insertando las recargas que hagan falta, y actualiza el estado.
+     * Si paradas no es nulo, se le agregan las recargas visitadas (sin el destino).
+     * Devuelve false si no hay forma de llegar seguro; entonces el estado no cambia.
+     * Lo usa también el solver exacto para calcular el costo real de una ruta parcial.
+     */
+    bool avanzar(EstadoVuelo& estado, int destino, std::vector<int>* paradas = nullptr) const;
+
+    const GrafoMision& mision() const { return mision_; }
+
 private:
     const GrafoMision& mision_;
     const RedRecarga& red_;
+
+    // Vuela directo de estado.posicion a clave: suma la distancia y descuenta la batería.
+    void volar(EstadoVuelo& estado, int clave) const;
 
     // Recargas a visitar desde `inicio` con batería `bateria` para llegar seguro a `destino`.
     // Devuelve false si no hay forma. El camino no incluye a `inicio` ni a `destino`.

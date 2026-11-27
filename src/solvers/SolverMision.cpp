@@ -1,7 +1,6 @@
 #include "SolverMision.hpp"
 #include "SolverExacto.hpp"
 #include "SolverHeuristico.hpp"
-#include "PlanificadorRecargas.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -48,7 +47,8 @@ SolverMision::SolverMision(const Escenario& escenario)
       limiteTiempoSegundos_(limitesDe(escenario.categoria).limiteTiempoSegundos),
       inicioConstruccion_(Reloj::now()),
       mision_(escenario),
-      red_(mision_, escenario.bateria) {
+      red_(mision_, escenario.bateria),
+      planificador_(mision_, red_) {
     // Exclusiones (docs/decisiones.md §1): primero los que separan los obstáculos, luego los de batería.
     for (int c = 0; c < mision_.numClientes(); ++c) {
         int clave = mision_.claveCliente(c);
@@ -72,7 +72,7 @@ std::vector<int> SolverMision::elegirOrden(Algoritmo algoritmo) const {
     int base = mision_.claveBase();
     switch (algoritmo) {
         case Algoritmo::BRANCH_AND_BOUND:
-            return SolverExacto::resolver(distancias, base, atendibles_).orden;
+            return SolverExacto::resolver(planificador_, atendibles_).orden;
         case Algoritmo::VECINO_MAS_CERCANO:
             return SolverHeuristico::vecinoMasCercano(distancias, base, atendibles_);
         case Algoritmo::DOS_APROXIMACION:
@@ -93,7 +93,7 @@ std::vector<int> SolverMision::elegirOrden(Algoritmo algoritmo) const {
                 std::max(0.0, FRACCION_PRESUPUESTO * limiteTiempoSegundos_ * 1000.0 - preparacionMs_);
             auto limite = Reloj::now() + std::chrono::microseconds(static_cast<long long>(presupuestoMs * 1000.0));
             std::vector<int> inicio = SolverHeuristico::vecinoMasCercano(distancias, base, atendibles_);
-            return SolverHeuristico::busquedaLocalIterada(distancias, base, inicio, semilla_,
+            return SolverHeuristico::busquedaLocalIterada(planificador_, inicio, semilla_,
                                                           SolverHeuristico::ITERACIONES_POR_DEFECTO, limite).orden;
         }
     }
@@ -133,7 +133,7 @@ Ruta SolverMision::resolver(Algoritmo algoritmo) const {
     ruta.excluidos = excluidos_;
     ruta.preparacionMs = preparacionMs_;
 
-    PlanRecargas plan = PlanificadorRecargas(mision_, red_).planificar(elegirOrden(algoritmo));
+    PlanRecargas plan = planificador_.planificar(elegirOrden(algoritmo));
     ruta.factible = plan.factible;
     ruta.costo = plan.costo;
     ruta.recargas = plan.recargas;

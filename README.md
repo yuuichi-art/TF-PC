@@ -29,7 +29,7 @@ El sistema resuelve el ruteo sin colisiones sorteando polígonos de exclusión $
 
 Las decisiones de diseño y el alcance están en [`docs/decisiones.md`](docs/decisiones.md).
 
-**Resultados del benchmark final** ([`docs/resultados/`](docs/resultados/README.md)): 26 escenarios y 140 ejecuciones, todas OK. Incluye el peor caso Extreme (1000 clientes), que se resuelve en 4,50 s de 5 con 33 MB de memoria. La búsqueda local iterada queda primera en todas las categorías, con un gap medio menor a 1 %.
+**Resultados del benchmark final** ([`docs/resultados/`](docs/resultados/README.md), pendientes de regenerar tras el cambio del costo con recargas): 26 escenarios y 140 ejecuciones, todas OK. Incluye el peor caso Extreme (1000 clientes), que se resuelve en 4,50 s de 5 con 33 MB de memoria. La búsqueda local iterada queda primera en todas las categorías, con un gap medio menor a 1 %.
 
 ---
 
@@ -69,7 +69,7 @@ TF-PC/
 │   │   ├── GeneradorDatasets.hpp     # Generador reproducible por semilla (mt19937_64)
 │   │   └── GeneradorDatasets.cpp
 │   ├── solvers/                      # Motores de optimización
-│   │   ├── SolverExacto.hpp          # Branch and bound con cota MST (Small, hasta 12 clientes)
+│   │   ├── SolverExacto.hpp          # Branch and bound con cota MST (Small, hasta 10 clientes)
 │   │   ├── SolverExacto.cpp
 │   │   ├── SolverHeuristico.hpp      # Vecino más cercano, 2-aproximación, 2-opt y búsqueda local iterada
 │   │   ├── SolverHeuristico.cpp

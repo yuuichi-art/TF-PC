@@ -28,9 +28,9 @@ Registro de las decisiones acordadas por el grupo. Si una decisión cambia, se a
 | RF03, RF04 Geometría y validación | Producto cruz, intersección de segmentos, punto en polígono | Implementado |
 | RF05 Grafo de navegación | Grafo de visibilidad por pares, con filtro por caja envolvente | Implementado |
 | RF06 Caminos mínimos | Dijkstra desde cada nodo clave, sin expandir otros nodos clave | Implementado |
-| RF07 Exacto (Small) | Branch and bound con cota de árbol de expansión mínima | Implementado |
+| RF07 Exacto (Small) | Branch and bound sobre el costo con recargas, con cota de árbol de expansión mínima | Implementado |
 | RF08 Heurísticas | Vecino más cercano, 2-aproximación por árbol de expansión mínima, 2-opt, búsqueda local iterada | Implementado |
-| RF09 Autonomía | Los solvers optimizan el orden; un paso común inserta las recargas (ver sección 4) | Implementado |
+| RF09 Autonomía | Los solvers deciden el orden; un paso común inserta las recargas y da el costo real (ver sección 4) | Implementado |
 | RF10 Búsqueda binaria | Menor autonomía con la que la red de recarga permite atender a todos los clientes (ver sección 4) | Implementado |
 | RF11 Análisis estructural | DFS: componentes conexas (clientes inalcanzables) y puntos de articulación (Tarjan) en la red de recarga | Implementado |
 | RF12 Red mínima | Prim entre la base y las estaciones | Implementado |
@@ -40,32 +40,37 @@ Registro de las decisiones acordadas por el grupo. Si una decisión cambia, se a
 
 La red de recarga tiene como nodos la base y las estaciones. Dos nodos se conectan si su distancia de vuelo no supera la autonomía.
 
-El solver exacto admite hasta 12 clientes. Medición (Release `-O3`, peor de 10 instancias por fila; el árbol completo con 10 clientes tiene más de 3,6 millones de hojas):
+### Qué costo optimiza cada técnica
 
-| Instancia | Clientes | Peor tiempo | Peores nodos visitados |
-| --- | --- | --- | --- |
-| Small generados con obstáculos (50 escenarios) | 10 | 24 ms | 35 997 |
-| Puntos uniformes | 10 / 12 | 14 ms / 49 ms | 21 159 / 54 231 |
-| Puntos en racimos | 10 / 12 | 12 ms / 75 ms | 14 742 / 99 401 |
-| Puntos en círculo o cuadrícula | 12 | menos de 1 ms | menos de 1 000 |
+El costo de una ruta es la distancia volada con las recargas que inserta el planificador (§4). Las técnicas lo usan de dos formas:
 
-Heurísticas sobre el orden de visita (Release `-O3`, semillas 1 a 5 de cada categoría, sin recargas). El gap contra la mejor ruta encontrada compara las técnicas entre sí; el gap contra la cota es un máximo garantizado, porque el árbol de expansión mínima nunca cuesta más que el óptimo:
+- **Constructivas y 2-opt** (vecino más cercano, 2-aproximación y sus versiones con 2-opt): deciden el orden con la matriz de distancias, sin ver las recargas. 2-opt necesita evaluar cada intercambio en O(1), y el costo con recargas cuesta O(n · R²) por ruta.
+- **Exacto y búsqueda local iterada**: optimizan el costo con recargas. El exacto lleva en cada rama el estado del dron (posición, batería y costo volado) y lo extiende tramo a tramo con el planificador. La búsqueda iterada mejora cada candidata con 2-opt sobre la matriz, pero la acepta solo si su ruta con recargas es más corta.
 
-| Categoría | Vecino más cercano | 2-aproximación | Vecino + 2-opt | 2-aproximación + 2-opt | Búsqueda local iterada (200) |
-| --- | --- | --- | --- | --- | --- |
-| Small: gap contra el óptimo | 6,6 % | 14,5 % | 1,2 % | 1,5 % | 0 % |
-| Medium: gap contra la mejor | 14,4 % | 29,3 % | 3,8 % | 1,0 % | 0 % |
-| Large: gap contra la mejor | 19,9 % | 34,1 % | 7,3 % | 6,3 % | 0 % |
-| Extreme: gap contra la mejor | 19,3 % | 32,4 % | 4,2 % | 6,3 % | 0 % |
-| Extreme: peor tiempo | 0,6 ms | 1,9 ms | 3,7 ms | 4,1 ms | 589 ms |
+Antes, el exacto y la búsqueda iterada optimizaban el ciclo sin recargas, y el orden más corto sin recargas no siempre da la ruta más corta con recargas. En 50 escenarios Small con 10 clientes, ese orden daba una ruta real más larga en 45, un 9,7 % en promedio y hasta un 27,8 %. En el benchmark, el exacto perdía en `small_3` contra la 2-aproximación + 2-opt, y la búsqueda iterada perdía contra vecino + 2-opt en tres Extreme. Con el cambio, el exacto mejoró los Small hasta un 11,5 % y la búsqueda iterada mejoró los Medium, Large y Extreme entre 0,6 % y 11,2 %; en Extreme su tiempo subió a lo sumo un 7 %.
 
-La búsqueda local iterada usa 200 iteraciones fijas, para que cada semilla dé siempre la misma ruta, y un límite de tiempo como resguardo. El resguardo solo actúa en el peor caso `extreme_max`, cuyo costo puede variar levemente entre corridas (ver `docs/resultados/`). Más iteraciones mejoran poco y no caben en el peor caso Extreme (gap contra la cota, promedio de 3 semillas):
+Garantía del exacto: el orden que devuelve da la ruta más corta entre todos los órdenes posibles, con las recargas que inserta la regla común. No es el óptimo de cualquier forma de recargar, porque la regla misma es greedy. Como todas las técnicas usan esa regla, en Small ninguna heurística le gana y su ruta sirve de referencia para el gap.
+
+La cota del exacto es el árbol de expansión mínima de {posición actual, clientes pendientes, base}. Lo que falta volar pasa por todos esos nodos y desviarse a recargar solo agrega distancia, así que nunca cuesta menos que ese árbol: la poda no descarta una ruta mejor.
+
+El solver exacto admite hasta 10 clientes, el máximo de Small. Medición (Release `-O3`, 50 escenarios Small generados con todos los rangos en su máximo y la batería del generador; el árbol completo con 10 clientes tiene más de 3,6 millones de hojas):
+
+| Clientes | Peor tiempo | Peores nodos visitados |
+| --- | --- | --- |
+| 10 | 64 ms | 131 512 |
+| 12 | 1,43 s | 2 622 913 |
+
+Con 12 clientes el peor caso supera el límite de 1 s de Small; por eso el máximo es 10.
+
+La búsqueda local iterada usa 200 iteraciones fijas, para que cada semilla dé siempre la misma ruta, y un límite de tiempo como resguardo. El resguardo solo actúa en el peor caso `extreme_max`, cuyo costo puede variar levemente entre corridas (ver `docs/resultados/`). Más iteraciones mejoran poco y no caben en el peor caso Extreme (costo con recargas, gap contra la cota, promedio de 3 semillas):
 
 | Iteraciones | 0 (solo 2-opt) | 50 | 200 | 500 | 1000 |
 | --- | --- | --- | --- | --- | --- |
-| Large | 27,3 % | 18,6 % | 17,7 % | 17,3 % | 16,6 % |
-| Extreme | 21,6 % | 18,2 % | 16,3 % | 15,5 % | 14,9 % |
-| Extreme: peor tiempo | 4 ms | 0,14 s | 0,58 s | 1,35 s | 2,90 s |
+| Large | 66,7 % | 51,7 % | 46,8 % | 43,9 % | 43,3 % |
+| Extreme | 71,1 % | 59,5 % | 55,9 % | 52,4 % | 50,9 % |
+| Extreme: peor tiempo | 4 ms | 0,15 s | 0,58 s | 1,37 s | 2,78 s |
+
+La cota no ve las recargas, por eso estos gaps son altos; sirven para comparar números de iteraciones entre sí. La comparación entre técnicas está en el benchmark (`docs/resultados/`).
 
 ## 4. Recargas y búsqueda binaria
 
@@ -98,7 +103,7 @@ Los escenarios generados usan como batería la autonomía mínima × 1,2, redond
   - **Formatos:** los de §6 no se traducen, porque son datos y no código.
 - Resolver un escenario prepara una sola vez el grafo de misión y la red de recarga, y luego aplica el algoritmo elegido. El tiempo informado es preparación + resolución.
 - La búsqueda local iterada se detiene antes de llegar al 90 % del tiempo límite de la categoría, descontando la preparación.
-- Algoritmos, con el nombre que aparece en los archivos: `branch_and_bound` (solo hasta 12 clientes atendibles), `nearest_neighbor`, `mst_approximation`, `nearest_neighbor_2opt`, `mst_approximation_2opt` e `iterated_local_search` (parte del vecino más cercano y usa la semilla del escenario).
+- Algoritmos, con el nombre que aparece en los archivos: `branch_and_bound` (solo hasta 10 clientes atendibles), `nearest_neighbor`, `mst_approximation`, `nearest_neighbor_2opt`, `mst_approximation_2opt` e `iterated_local_search` (parte del vecino más cercano y usa la semilla del escenario).
 - El menú valida la entrada numérica, vacía la salida en cada mensaje (necesario con `cin.tie(NULL)`), lee rutas con `getline` y ofrece valores por defecto con Enter.
 - La opción del juez ejecuta todos los casos de una vez.
 - El juez verifica cada ruta con código independiente de los solvers: ningún tramo cruza un obstáculo, la batería nunca baja de 0, se visitan todos los clientes alcanzables y la ruta empieza y termina en la base.
@@ -117,7 +122,7 @@ Detalles del juez:
 - `gap_mejor` es el porcentaje sobre la ruta OK más corta del caso. `gap_cota` es el porcentaje sobre el árbol de expansión mínima de la base y los clientes atendibles, que nunca supera al óptimo; es un máximo garantizado de cuánto se aleja la ruta del óptimo.
 - Salidas: `output/judge/results.csv`, `output/judge/ranking.csv` y una ruta por caso y algoritmo en `output/judge/routes/`.
 
-Consecuencia observada de optimizar primero el orden y después insertar las recargas (§3): el orden óptimo del exacto no siempre da la ruta más corta una vez insertadas las recargas. En `small_3`, el exacto queda en 4583,81 y la 2-aproximación + 2-opt en 4367,91: su orden, algo más largo, necesita desvíos más cortos para recargar.
+El exacto y la búsqueda local iterada optimizan el costo con recargas (§3): en Small, ninguna técnica le gana al exacto.
 
 ## 6. Formatos de archivo
 

@@ -199,7 +199,8 @@ void probarPlanificadorAMano() {
 }
 
 void probarPlanificadorEnGenerados() {
-    std::cout << "[PRUEBA] 6. Rutas con recargas validas en escenarios generados (B minima y B x 1.2)..." << std::endl;
+    std::cout << "[PRUEBA] 6. Rutas con recargas validas en escenarios generados (B minima y B x 1.2);"
+              << " avanzar tramo a tramo coincide con planificar..." << std::endl;
 
     std::mt19937 rng(2026);
     for (Categoria categoria : {Categoria::SMALL, Categoria::MEDIUM, Categoria::LARGE}) {
@@ -216,7 +217,14 @@ void probarPlanificadorEnGenerados() {
                 for (int c = 0; c < mision.numClientes(); ++c) orden.push_back(mision.claveCliente(c));
                 for (int intento = 0; intento < 3; ++intento) {
                     std::shuffle(orden.begin(), orden.end(), rng);
-                    verificarPlanValido(mision, red, orden, planificador.planificar(orden));
+                    PlanRecargas plan = planificador.planificar(orden);
+                    verificarPlanValido(mision, red, orden, plan);
+
+                    // Avanzar tramo a tramo (como hace el exacto) da el mismo costo y las mismas recargas.
+                    EstadoVuelo estado = planificador.estadoInicial();
+                    for (int cliente : orden) assert(planificador.avanzar(estado, cliente));
+                    assert(planificador.avanzar(estado, mision.claveBase()));
+                    assert(std::abs(estado.costo - plan.costo) < TOLERANCIA && estado.recargas == plan.recargas);
                 }
             }
         }

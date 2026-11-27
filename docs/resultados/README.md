@@ -1,5 +1,7 @@
 # Resultados del benchmark final
 
+> **Pendiente de regenerar.** Estos resultados son anteriores al cambio por el que el exacto y la búsqueda local iterada optimizan el costo con recargas (`docs/decisiones.md` §3). Los costos de esas dos técnicas, el ranking y los hallazgos 1, 4 y 5 cambian.
+
 Evidencia para la sección "Pruebas y resultados" del informe. Los datos completos están en [`results.csv`](results.csv) (una fila por escenario y algoritmo) y [`ranking.csv`](ranking.csv).
 
 ## Entorno

@@ -78,12 +78,45 @@ bool PlanificadorRecargas::buscarCaminoRecarga(int inicio, double bateria, int d
     return true;
 }
 
+EstadoVuelo PlanificadorRecargas::estadoInicial() const {
+    EstadoVuelo estado;
+    estado.posicion = mision_.claveBase();
+    estado.bateria = red_.bateria();
+    return estado;
+}
+
+void PlanificadorRecargas::volar(EstadoVuelo& estado, int clave) const {
+    double d = mision_.distancia(estado.posicion, clave);
+    estado.costo += d;
+    estado.bateria -= d;
+    estado.posicion = clave;
+}
+
+bool PlanificadorRecargas::avanzar(EstadoVuelo& estado, int destino, std::vector<int>* paradas) const {
+    // Directo es seguro si, al llegar, queda batería para alcanzar la recarga más cercana del
+    // destino: así nunca se llega a un punto del que no se pueda salir.
+    bool directoSeguro =
+        estado.bateria - mision_.distancia(estado.posicion, destino) + TOL >= red_.distanciaARecarga(destino);
+    if (!directoSeguro) {
+        std::vector<int> recargas;
+        if (!buscarCaminoRecarga(estado.posicion, estado.bateria, destino, recargas)) {
+            return false;   // Todavía no se voló nada: el estado queda igual
+        }
+        for (int parada : recargas) {
+            volar(estado, parada);
+            estado.bateria = red_.bateria();
+            ++estado.recargas;
+            if (paradas != nullptr) paradas->push_back(parada);
+        }
+    }
+    volar(estado, destino);
+    return true;
+}
+
 PlanRecargas PlanificadorRecargas::planificar(const std::vector<int>& ordenClientes) const {
     PlanRecargas resultado;
-    const double llena = red_.bateria();
-    double bateria = llena;
-    int posicion = mision_.claveBase();
-    resultado.secuenciaClaves.push_back(posicion);
+    EstadoVuelo estado = estadoInicial();
+    resultado.secuenciaClaves.push_back(estado.posicion);
 
     // Sin clientes el dron no despega: la ruta es solo la base.
     if (ordenClientes.empty()) {
@@ -91,35 +124,21 @@ PlanRecargas PlanificadorRecargas::planificar(const std::vector<int>& ordenClien
         return resultado;
     }
 
-    auto volarA = [&](int clave) {
-        double d = mision_.distancia(posicion, clave);
-        resultado.costo += d;
-        bateria -= d;
-        posicion = clave;
-        resultado.secuenciaClaves.push_back(clave);
-    };
-
     std::vector<int> destinos = ordenClientes;
     destinos.push_back(mision_.claveBase());   // Al final se vuelve a la base
 
-    for (int destino : destinos) {
-        // Directo es seguro si, al llegar, queda batería para alcanzar la recarga más cercana del
-        // destino: así nunca se llega a un punto del que no se pueda salir.
-        bool directoSeguro = bateria - mision_.distancia(posicion, destino) + TOL >= red_.distanciaARecarga(destino);
-        if (!directoSeguro) {
-            std::vector<int> recargas;
-            if (!buscarCaminoRecarga(posicion, bateria, destino, recargas)) {
-                return resultado;   // factible = false; la secuencia queda hasta donde se llegó
-            }
-            for (int parada : recargas) {
-                volarA(parada);
-                bateria = llena;
-                ++resultado.recargas;
-            }
-        }
-        volarA(destino);
-    }
     resultado.factible = true;
+    for (int destino : destinos) {
+        std::vector<int> paradas;
+        if (!avanzar(estado, destino, &paradas)) {
+            resultado.factible = false;   // La secuencia queda hasta donde se llegó
+            break;
+        }
+        resultado.secuenciaClaves.insert(resultado.secuenciaClaves.end(), paradas.begin(), paradas.end());
+        resultado.secuenciaClaves.push_back(destino);
+    }
+    resultado.costo = estado.costo;
+    resultado.recargas = estado.recargas;
     return resultado;
 }
 
