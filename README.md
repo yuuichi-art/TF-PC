@@ -44,7 +44,8 @@ TF-PC/
 │   ├── decisiones.md                 # Decisiones de diseño, alcance y pendientes
 │   └── resultados/                   # Benchmark final: CSV, ranking, rutas de ejemplo y hallazgos
 ├── data/
-│   └── adversarial/                  # Casos adversariales hechos a mano (ver su README)
+│   ├── adversarial/                  # Casos adversariales hechos a mano (ver su README)
+│   └── generated/                    # Escenarios del benchmark (opción 1 del menú, semillas 1..5)
 ├── src/
 │   ├── geometria/                    # Geometría computacional propia
 │   │   ├── Punto.hpp                 # Punto 2D: aritmética, producto cruz, distancia, EPS e INF
