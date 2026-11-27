@@ -2,6 +2,7 @@
 #undef NDEBUG
 
 #include "../src/juez/Juez.hpp"
+#include "../src/juez/UsoMemoria.hpp"
 #include "../src/exportacion/Exportador.hpp"
 #include "../src/escenario/GeneradorDatasets.hpp"
 #include "../src/escenario/ArchivoEscenario.hpp"
@@ -210,6 +211,7 @@ void probarEjecucionCompleta(const std::string& carpeta) {
     for (const FilaJuez& fila : filas) {
         assert(fila.veredicto == "OK");
         assert(fila.gapMejor >= -1e-9 && fila.gapCota >= -1e-9);
+        assert(fila.memoriaMB > 0);    // Cada caso reserva al menos su grafo de misión
     }
     // Cada caso tiene al menos una ruta con gap 0 contra la mejor.
     for (const std::string& archivo : archivos) {
@@ -236,6 +238,30 @@ void probarEjecucionCompleta(const std::string& carpeta) {
     std::cout << "  -> OK\n" << std::endl;
 }
 
+void probarMedicionMemoria() {
+    std::cout << "[PRUEBA] 6. Medicion de memoria dinamica..." << std::endl;
+
+    // El bloque es global a propósito: un vector local que no se usa para nada lo puede
+    // eliminar el compilador con -O3 (el estándar permite omitir esas reservas).
+    static std::vector<char> bloque;
+
+    double inicio = memoriaActualMB();
+    reiniciarPicoMemoria();
+    bloque.assign(4 * 1024 * 1024, 1);   // 4 MB
+    assert(memoriaActualMB() - inicio >= 4.0);
+    bloque.clear();
+    bloque.shrink_to_fit();
+    // Al liberar, la memoria actual vuelve a la del inicio, pero el pico recuerda los 4 MB.
+    assert(std::abs(memoriaActualMB() - inicio) < 1e-9);
+    assert(memoriaPicoMB() - inicio >= 4.0);
+
+    // Al reiniciar, el pico vuelve a la memoria actual: el bloque anterior ya no cuenta.
+    reiniciarPicoMemoria();
+    assert(std::abs(memoriaPicoMB() - memoriaActualMB()) < 1e-9);
+
+    std::cout << "  -> OK\n" << std::endl;
+}
+
 int main(int argc, char* argv[]) {
     std::ios_base::sync_with_stdio(false);
     std::cin.tie(NULL);
@@ -252,6 +278,7 @@ int main(int argc, char* argv[]) {
     probarVeredictos();
     probarRanking();
     probarEjecucionCompleta(carpetaAdversarial);
+    probarMedicionMemoria();
 
     std::cout << "=========================================================" << std::endl;
     std::cout << "   TODAS LAS PRUEBAS DEL JUEZ PASARON CON EXITO          " << std::endl;

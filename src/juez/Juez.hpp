@@ -33,7 +33,7 @@ struct FilaJuez {
     int recargas = 0;
     int excluidos = 0;
     double tiempoMs = 0.0;         // Preparación + resolución
-    double memoriaMB = 0.0;        // Memoria pico del proceso al terminar el caso
+    double memoriaMB = 0.0;        // Memoria dinámica pico: preparación o resolución, lo mayor
     double gapMejor = 0.0;         // % sobre la mejor ruta OK del caso; solo con veredicto OK
     double gapCota = 0.0;          // % sobre la cota del árbol de expansión mínima; solo con OK
 };
@@ -80,9 +80,11 @@ namespace Juez {
     std::vector<std::string> buscarEscenarios(const std::string& carpeta);
 
     /**
-     * @brief Ejecuta todos los algoritmos sobre todos los escenarios, de menor a mayor tamaño,
-     * para que la memoria pico de cada caso sea la de ese caso. El exacto solo corre en Small y
-     * en los adversariales. Guarda cada ruta en carpetaRutas y escribe el avance en registro.
+     * @brief Ejecuta todos los algoritmos sobre todos los escenarios, de menor a mayor tamaño
+     * (el avance en consola va de los casos rápidos a los lentos). El exacto solo corre en Small
+     * y en los adversariales. Guarda cada ruta en carpetaRutas y escribe el avance en registro.
+     * La memoria de cada ruta es la dinámica que usó su caso por encima de la que ya estaba
+     * reservada al empezarlo (UsoMemoria.hpp), así que no depende de lo ejecutado antes.
      */
     std::vector<FilaJuez> ejecutar(const std::vector<std::string>& archivosEscenario, const std::string& carpetaRutas,
                                    std::ostream& registro);

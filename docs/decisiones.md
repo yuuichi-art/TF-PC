@@ -111,7 +111,9 @@ Los escenarios generados usan como batería la autonomía mínima × 1,2, redond
 - El juez verifica cada ruta con código independiente de los solvers: ningún tramo cruza un obstáculo, la batería nunca baja de 0, se visitan todos los clientes alcanzables y la ruta empieza y termina en la base.
 - Veredictos: OK (ruta válida dentro del límite), WA (ruta inválida), TLE (excede el tiempo), MLE (excede la memoria).
 - Ranking por categoría: más casos OK, luego menor gap medio, luego menor tiempo medio.
-- El tiempo se mide con `<chrono>`. La memoria es el pico del proceso; el juez ejecuta los casos de menor a mayor para que la cifra corresponda al caso actual. Por eso el juez debe ser lo primero que se ejecuta al abrir el programa; si antes se usó otra opción, el menú avisa que la memoria no será por caso.
+- El tiempo es de reloj (`std::chrono::steady_clock`), no de CPU.
+- La memoria es la memoria dinámica (heap): `src/juez/UsoMemoria.cpp` reemplaza `operator new` y `operator delete` por versiones que cuentan los bytes. La de una ruta es el pico por encima de lo que ya estaba reservado al empezar su caso, tomando el mayor entre la preparación y su resolución (igual que el tiempo, como si se resolviera sola). Así es por algoritmo, no depende de lo que se ejecutó antes y es igual en Windows, Linux y macOS. No incluye la pila ni el código del ejecutable.
+- Antes se usaba el pico del proceso (`GetProcessMemoryInfo`, solo Windows): nunca bajaba, así que daba la misma cifra a todos los algoritmos de un caso y obligaba a ejecutar el juez primero; fuera de Windows valía 0.
 
 Detalles del juez:
 

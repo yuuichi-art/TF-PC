@@ -167,14 +167,21 @@ namespace {
 
 // Resuelve un escenario con cada algoritmo, guarda y verifica cada ruta, y le da veredicto y gap.
 std::vector<FilaJuez> juzgarEscenario(const Escenario& s, const std::string& carpetaRutas) {
+    // Memoria de una ruta: lo máximo que se usó por encima de la del inicio del caso, en la
+    // preparación o en la resolución. Igual que el tiempo, cuenta como si se resolviera sola.
+    double memoriaInicio = memoriaActualMB();
+    reiniciarPicoMemoria();
     SolverMision solver(s);
+    double memoriaPreparacion = memoriaPicoMB() - memoriaInicio;
     bool casoPequeno = s.categoria == Categoria::SMALL || s.categoria == Categoria::ADVERSARIAL;
 
     std::vector<FilaJuez> filas;
     std::vector<bool> validas;
     for (Algoritmo algoritmo : todosLosAlgoritmos()) {
         if (algoritmo == Algoritmo::BRANCH_AND_BOUND && !(casoPequeno && solver.admiteExacto())) continue;
+        reiniciarPicoMemoria();
         Ruta ruta = solver.resolver(algoritmo);
+        double memoriaResolucion = memoriaPicoMB() - memoriaInicio;
         Exportador::guardarRuta(ruta, carpetaRutas + "/" + ruta.escenario + "_" + ruta.algoritmo + ".txt");
         ResultadoVerificacion verificacion = verificarRuta(s, solver, ruta);
 
@@ -188,17 +195,15 @@ std::vector<FilaJuez> juzgarEscenario(const Escenario& s, const std::string& car
         fila.recargas = ruta.recargas;
         fila.excluidos = static_cast<int>(ruta.excluidos.size());
         fila.tiempoMs = ruta.totalMs();
+        fila.memoriaMB = std::max(memoriaPreparacion, memoriaResolucion);
         filas.push_back(fila);
         validas.push_back(verificacion.valida);
     }
 
-    // Memoria pico al terminar el caso; los veredictos se dan después de medirla.
-    double memoria = memoriaPicoMB();
     LimitesCategoria limites = limitesDe(s.categoria);
     double mejor = INF;
     for (size_t i = 0; i < filas.size(); ++i) {
-        filas[i].memoriaMB = memoria;
-        filas[i].veredicto = veredictoPara(validas[i], filas[i].tiempoMs, memoria, limites);
+        filas[i].veredicto = veredictoPara(validas[i], filas[i].tiempoMs, filas[i].memoriaMB, limites);
         if (filas[i].veredicto == "OK") mejor = std::min(mejor, filas[i].costo);
     }
 
