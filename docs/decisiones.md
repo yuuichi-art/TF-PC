@@ -78,7 +78,7 @@ El solver exacto admite hasta 10 clientes, el máximo de Small. Medición (Relea
 
 Con 12 clientes el peor caso supera el límite de 1 s de Small; por eso el máximo es 10.
 
-La búsqueda local iterada usa 200 iteraciones fijas, para que cada semilla dé siempre la misma ruta, y un límite de tiempo como resguardo. El resguardo solo actúa en el peor caso `extreme_max`, cuyo costo puede variar levemente entre corridas (ver `docs/resultados/`). Más iteraciones mejoran poco y no caben en el peor caso Extreme (costo con recargas, gap contra la cota, promedio de 3 semillas):
+La búsqueda local iterada usa 200 iteraciones fijas, para que cada semilla dé siempre la misma ruta, y un límite de tiempo como resguardo. En el equipo de medición el resguardo no actúa en ningún caso, ni siquiera en `extreme_max` (termina en 3,98 s, antes del corte de 4,5 s); en un equipo más lento podría cortarla antes y entonces el costo variaría entre corridas. Más iteraciones mejoran poco y no caben en el peor caso Extreme (costo con recargas, gap contra la cota, promedio de 3 semillas):
 
 | Iteraciones | 0 (solo 2-opt) | 50 | 200 | 500 | 1000 |
 | --- | --- | --- | --- | --- | --- |
@@ -229,7 +229,7 @@ Para que el peor caso Extreme cupiera (antes tardaba 3,4 s) se hicieron dos camb
 
 Los casos hechos a mano de `data/adversarial/` usan la categoría `ADVERSARIAL`, con los mismos límites que Small, y semilla 0.
 
-El set de benchmark incluye además `extreme_max`: un Extreme con todos los rangos en su máximo (1000 clientes, 25 estaciones, 150 obstáculos), para comprobar que el peor caso permitido cabe en el límite. En el benchmark final tardó 4,50 s de 5 con 33 MB de memoria. Los resultados completos están en [`docs/resultados/`](resultados/README.md).
+El set de benchmark incluye además `extreme_max`: un Extreme con todos los rangos en su máximo (1000 clientes, 25 estaciones, 150 obstáculos), para comprobar que el peor caso permitido cabe en el límite. En el benchmark final tardó 3,98 s de 5 con 24 MB de memoria dinámica. Los resultados completos están en [`docs/resultados/`](resultados/README.md).
 
 ## 8. Fuera de alcance
 

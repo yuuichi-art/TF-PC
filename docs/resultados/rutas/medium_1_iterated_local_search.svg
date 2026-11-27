@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840.00" height="894.00" viewBox="0 0 840.00 894.00">
 <rect width="840.00" height="894.00" fill="#ffffff"/>
-<text x="20.00" y="26" font-family="sans-serif" font-size="15" fill="#111827"><tspan font-weight="bold">medium_1</tspan>  iterated_local_search  |  costo 6314.09  |  recargas 8  |  excluidos 0</text>
+<text x="20.00" y="26" font-family="sans-serif" font-size="15" fill="#111827"><tspan font-weight="bold">medium_1</tspan>  iterated_local_search  |  costo 5791.45  |  recargas 7  |  excluidos 0</text>
 <rect class="area" x="20.00" y="40.00" width="800.00" height="800.00" fill="#f9fafb" stroke="#d1d5db"/>
 <polygon class="obstacle" points="452.80,585.60 570.40,548.00 581.60,514.40 492.00,496.00 456.80,489.60" fill="#9ca3af" fill-opacity="0.6" stroke="#4b5563" stroke-width="1"/>
 <polygon class="obstacle" points="692.80,320.00 773.60,392.80 786.40,286.40" fill="#9ca3af" fill-opacity="0.6" stroke="#4b5563" stroke-width="1"/>
 <polygon class="obstacle" points="349.60,168.80 369.60,184.00 349.60,127.20" fill="#9ca3af" fill-opacity="0.6" stroke="#4b5563" stroke-width="1"/>
 <polygon class="obstacle" points="280.80,804.80 328.00,798.40 368.00,757.60 284.00,684.00" fill="#9ca3af" fill-opacity="0.6" stroke="#4b5563" stroke-width="1"/>
 <polygon class="obstacle" points="58.40,182.40 108.80,200.80 189.60,183.20 144.00,132.00 69.60,88.00" fill="#9ca3af" fill-opacity="0.6" stroke="#4b5563" stroke-width="1"/>
-<polyline class="route" points="790.40,236.00 583.20,136.00 304.80,267.20 312.00,47.20 204.80,72.80 69.60,88.00 31.20,144.80 56.00,163.20 58.40,182.40 108.80,200.80 291.20,263.20 225.60,376.80 304.80,267.20 213.60,488.80 212.00,583.20 82.40,593.60 47.20,648.00 252.00,821.60 256.80,732.00 255.20,716.80 47.20,648.00 280.80,569.60 331.20,460.00 339.20,452.00 304.80,267.20 428.80,342.40 554.40,473.60 652.80,308.80 739.20,628.00 793.60,668.80 677.60,833.60 773.60,392.80 786.40,286.40 790.40,236.00" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linejoin="round" opacity="0.9"/>
+<polyline class="route" points="790.40,236.00 583.20,136.00 304.80,267.20 312.00,47.20 204.80,72.80 69.60,88.00 31.20,144.80 56.00,163.20 58.40,182.40 225.60,376.80 213.60,488.80 82.40,593.60 47.20,648.00 252.00,821.60 256.80,732.00 255.20,716.80 47.20,648.00 212.00,583.20 280.80,569.60 331.20,460.00 339.20,452.00 291.20,263.20 304.80,267.20 428.80,342.40 554.40,473.60 652.80,308.80 739.20,628.00 793.60,668.80 677.60,833.60 773.60,392.80 786.40,286.40 790.40,236.00" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linejoin="round" opacity="0.9"/>
 <circle class="client" cx="204.80" cy="72.80" r="4.00" fill="#111827"/>
 <text x="210.80" y="66.80" font-family="sans-serif" font-size="10" fill="#374151">C1</text>
 <circle class="client" cx="339.20" cy="452.00" r="4.00" fill="#111827"/>
