@@ -42,6 +42,20 @@ Registro de las decisiones acordadas por el grupo. Si una decisión cambia, se a
 
 La red de recarga tiene como nodos la base y las estaciones. Dos nodos se conectan si su distancia de vuelo no supera la autonomía.
 
+### Descomposición del problema
+
+El problema completo (visitar todos los clientes con obstáculos y batería limitada) se resuelve en tres subproblemas, cada uno con su algoritmo y su propia garantía:
+
+1. **Geometría → grafo de misión.** El grafo de visibilidad y un Dijkstra desde cada nodo clave dan la matriz de distancias de vuelo entre base, estaciones y clientes. Desde ahí, los obstáculos ya no aparecen: los solvers trabajan sobre una matriz que cumple la desigualdad triangular.
+2. **Orden de visita.** Exacto o heurísticas sobre esa matriz.
+3. **Recargas.** El planificador inserta las paradas tramo a tramo sobre la red de recarga (§4).
+
+La descomposición es la que hace tratable el problema: el exacto y las heurísticas nunca prueban tramos contra polígonos, y el planificador nunca decide el orden. Su costo es que optimizar el orden por separado no asegura la mejor ruta con recargas; por eso el exacto y la búsqueda local iterada evalúan cada orden con el planificador (ver abajo). No se implementó una descomposición geográfica (agrupar clientes por estación y resolver cada grupo): la búsqueda local iterada ya cabe en los límites de todas las categorías, y esa técnica no tiene una garantía que la justifique.
+
+### Estructura espacial
+
+El filtro por caja envolvente es la consulta espacial del grafo de visibilidad: antes de revisar las aristas de un obstáculo, se descarta con 4 comparaciones si su caja no toca la del tramo. El generador usa además una cuadrícula para repartir los obstáculos sin solape (§2). No se implementó un índice por celdas para el grafo. Medición en `extreme_max`: el grafo de visibilidad tarda 1,42 s y Dijkstra 0,80 s (2,17 s de preparación, el 43 % del límite). Por cada par de puntos se hacen en promedio solo 6,4 pruebas geométricas reales; recorrer las 150 cajas cuesta como máximo 0,73 s. Un índice ahorraría parte de esos 0,73 s, una estimación no medida, a cambio de casos de borde (tramos sobre los límites de las celdas) que podrían crear aristas inválidas. Si en otro equipo la preparación de `extreme_max` pasara de unos 3,5 s, sería la primera optimización a considerar.
+
 ### Qué costo optimiza cada técnica
 
 El costo de una ruta es la distancia volada con las recargas que inserta el planificador (§4). Las técnicas lo usan de dos formas:
@@ -123,7 +137,7 @@ Detalles del juez:
 - El grafo de misión se prepara una vez por caso; el tiempo de cada ruta es preparación + resolución.
 - La verificación usa solo la ruta, el escenario y la geometría, y comprueba además que cada punto etiquetado está en las coordenadas del escenario y que el costo, las recargas y el orden informados coinciden con la trayectoria. Cada exclusión se confirma con el grafo de misión (DFS para `OBSTACLES`, 2·dRecarga > B para `BATTERY`).
 - Precedencia de veredictos: WA si la ruta no es válida; si es válida, TLE si excede el tiempo, MLE si excede la memoria y OK en otro caso.
-- `gap_mejor` es el porcentaje sobre la ruta OK más corta del caso. `gap_cota` es el porcentaje sobre el árbol de expansión mínima de la base y los clientes atendibles, que nunca supera al óptimo; es un máximo garantizado de cuánto se aleja la ruta del óptimo.
+- `gap_mejor` es el porcentaje sobre la ruta OK más corta del caso. En Small y en los adversariales esa ruta es la del exacto, que ninguna heurística puede mejorar (§3): ahí `gap_mejor` es la distancia al óptimo conocido. En Medium, Large y Extreme no hay óptimo conocido y la referencia es la mejor técnica de la corrida, así que `gap_mejor` compara técnicas entre sí pero no mide la distancia al óptimo. No se guardan soluciones de referencia aparte: la del exacto ya cubre Small. `gap_cota` es el porcentaje sobre el árbol de expansión mínima de la base y los clientes atendibles, que nunca supera al óptimo; es un máximo garantizado de cuánto se aleja la ruta del óptimo.
 - Salidas: `output/judge/results.csv`, `output/judge/ranking.csv`, `output/judge/escenarios.csv` y una ruta por caso y algoritmo en `output/judge/routes/`.
 - `escenarios.csv` describe cada escenario, sin depender del algoritmo: tamaño del grafo de navegación, tiempo de preparación, autonomía mínima, red mínima de soporte, estaciones críticas y excluidos por motivo. Sirve para comparar escenarios entre sí, como pide RF12 con el costo de infraestructura. Se calcula después de las rutas del caso, así que no suma a su tiempo ni a su memoria.
 
@@ -222,9 +236,10 @@ El set de benchmark incluye además `extreme_max`: un Extreme con todos los rang
 - Varios drones.
 - Demanda por cliente y capacidad de carga.
 - Tasa de consumo distinta de la distancia.
-- Prioridades, ventanas de tiempo y clientes opcionales.
+- Prioridades, ventanas de tiempo y clientes opcionales. La guía los menciona (RF01 y el caso de estudio), pero cambian la función de costo y las reglas de factibilidad de todos los solvers y del juez. Con ventanas de tiempo, incluso decidir si existe una ruta válida es NP-difícil, así que el exacto y la búsqueda binaria perderían sus garantías actuales. El proyecto se concentra en las restricciones geométricas y de autonomía.
+- Obstáculos como segmentos sueltos: un muro se modela como un polígono delgado (`adv_enclosed`).
 - Held-Karp u otro exacto adicional.
-- Un segundo ejecutable para el juez.
+- Un segundo ejecutable para el juez. La guía lo recomienda; aquí el juez verifica cada ruta con código independiente de los solvers y mide la memoria por algoritmo con su propio contador (§5), que era lo que justificaba separar los procesos.
 
 ## 9. Por definir
 
