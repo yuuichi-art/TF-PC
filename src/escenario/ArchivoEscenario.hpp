@@ -21,6 +21,8 @@ namespace ArchivoEscenario {
     /**
      * @brief Lee un escenario desde un flujo.
      * Lanza std::runtime_error con la línea y lo que se esperaba si el contenido no es válido.
+     * También es un error un punto fuera de AREA (el límite operativo) o la base dentro de un
+     * obstáculo; una estación o un cliente dentro de un obstáculo se acepta y queda aislado.
      */
     Escenario leer(std::istream& entrada);
 

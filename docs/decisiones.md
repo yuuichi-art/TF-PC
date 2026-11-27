@@ -18,6 +18,8 @@ Registro de las decisiones acordadas por el grupo. Si una decisión cambia, se a
 - Los datasets usan coordenadas enteras en un rango acotado.
 - Los obstáculos son polígonos simples, convexos o cóncavos.
 - Volar tocando un borde o un vértice está permitido; atravesar el interior, no.
+- `AREA` es el límite operativo: al cargar un escenario, todo punto (base, estaciones, clientes y vértices de obstáculos) debe estar en `[0, ancho] × [0, alto]`. Como el rectángulo es convexo y las trayectorias solo unen esos puntos con tramos rectos, ninguna ruta sale del área sin necesidad de comprobarlo tramo a tramo.
+- La base dentro de un obstáculo es un error del archivo. Una estación o un cliente dentro de un obstáculo se acepta: queda aislado (el cliente se excluye por `OBSTACLES`).
 - El generador aleatorio crea solo polígonos convexos sin solape, usando envolvente convexa.
 - Los obstáculos cóncavos aparecen solo en casos adversariales hechos a mano.
 

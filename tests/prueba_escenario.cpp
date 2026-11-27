@@ -166,6 +166,22 @@ void probarErrores() {
     esperarError(ENCABEZADO_VALIDO + "STATIONS 0\nCLIENTS 0\nOBSTACLES 0\nextra\n",
                  "linea 10: contenido inesperado 'extra'");
 
+    // Límite operativo: todo punto debe estar dentro de AREA (el borde cuenta como dentro).
+    esperarError("NAME x\nCATEGORY SMALL\nSEED 1\nAREA 100 100\nBATTERY 50\nDEPOT 0 101\n",
+                 "linea 6: el punto de la base esta fuera del area");
+    esperarError(ENCABEZADO_VALIDO + "STATIONS 0\nCLIENTS 2\n1 1\n-1 5\nOBSTACLES 0\n",
+                 "linea 10: el punto del cliente 2 esta fuera del area");
+    esperarError(ENCABEZADO_VALIDO + "STATIONS 0\nCLIENTS 0\nOBSTACLES 1\n3  0 0  150 0  0 50\n",
+                 "linea 10: el punto del vertice 2 del obstaculo 1 esta fuera del area");
+    leerTexto(ENCABEZADO_VALIDO + "STATIONS 1\n100 100\nCLIENTS 0\nOBSTACLES 0\n");
+
+    // Base dentro de un obstáculo: error. Sobre su borde: permitido.
+    const std::string encabezadoBase5 =
+        "NAME x\nCATEGORY SMALL\nSEED 1\nAREA 100 100\nBATTERY 50\nDEPOT 5 5\nSTATIONS 0\nCLIENTS 0\n";
+    esperarError(encabezadoBase5 + "OBSTACLES 1\n4  0 0  10 0  10 10  0 10\n",
+                 "la base esta dentro del obstaculo 1");
+    leerTexto(encabezadoBase5 + "OBSTACLES 1\n4  5 5  10 5  10 10  5 10\n");
+
     std::cout << "  -> OK\n" << std::endl;
 }
 
