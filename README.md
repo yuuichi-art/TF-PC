@@ -24,12 +24,12 @@ El sistema resuelve el ruteo sin colisiones sorteando polígonos de exclusión $
 
 | Estado | Módulos |
 | --- | --- |
-| Implementado y probado | Geometría (orientación, intersección de segmentos, punto en polígono, validación de trayectorias), envolvente convexa, lectura y escritura de escenarios en TXT, casos adversariales hechos a mano, generador de datasets por semilla, grafo de misión (grafo de visibilidad con filtro por caja envolvente, matriz de distancias con Dijkstra, caminos reales y DFS de conectividad), red de recarga (Prim, puntos de articulación con Tarjan, búsqueda binaria de la autonomía mínima), inserción de recargas, solver exacto (branch and bound con cota de árbol de expansión mínima) y heurísticas (vecino más cercano, 2-aproximación, 2-opt y búsqueda local iterada), resolución completa con exclusiones y trayectoria real, juez y benchmark (verificación independiente, veredictos OK/WA/TLE/MLE, gap, ranking), exportación de rutas en TXT y de resultados y ranking en CSV, dibujo de rutas en SVG y menú interactivo |
-| Pendiente | Nada: los 15 requerimientos funcionales están implementados (ver la tabla de `docs/decisiones.md` §3) |
+| Implementado y probado | Geometría (orientación, intersección de segmentos, punto en polígono, validación de trayectorias), envolvente convexa, lectura y escritura de escenarios en TXT con validación del área operativa, casos adversariales hechos a mano, generador de datasets por semilla, grafo de misión (grafo de visibilidad con filtro por caja envolvente, matriz de distancias con Dijkstra, caminos reales y DFS de conectividad), red de recarga (Prim, puntos de articulación con Tarjan, búsqueda binaria de la autonomía mínima), inserción de recargas, solver exacto (branch and bound con cota de árbol de expansión mínima) y heurísticas (vecino más cercano, 2-aproximación, 2-opt y búsqueda local iterada), resolución completa con exclusiones y trayectoria real, juez y benchmark (verificación independiente de los solvers, veredictos OK/WA/TLE/MLE con memoria dinámica por algoritmo, gap, ranking), exportación de rutas en TXT y de resultados, ranking y escenarios en CSV, dibujo de rutas en SVG y menú interactivo |
+| Pendiente | Nada. Los 15 requerimientos funcionales están implementados (tabla de `docs/decisiones.md` §3); de RF01 quedan fuera de alcance las prioridades de los clientes (§8) |
 
 Las decisiones de diseño y el alcance están en [`docs/decisiones.md`](docs/decisiones.md).
 
-**Resultados del benchmark final** ([`docs/resultados/`](docs/resultados/README.md)): 26 escenarios y 140 ejecuciones, todas OK. Incluye el peor caso Extreme (1000 clientes), que se resuelve en 4,50 s de 5 con 33 MB de memoria. La búsqueda local iterada queda primera en todas las categorías, con un gap medio menor a 1 %.
+**Resultados del benchmark final** ([`docs/resultados/`](docs/resultados/README.md)): 26 escenarios y 140 ejecuciones, todas OK y reproducibles. Incluye el peor caso Extreme (1000 clientes), que se resuelve en unos 4 s de 5 (3,98–4,15 s según la corrida) con 24 MB de memoria dinámica. En Small el exacto es el óptimo de referencia; en Medium, Large y Extreme la búsqueda local iterada queda primera.
 
 ---
 
@@ -42,9 +42,11 @@ TF-PC/
 ├── README.md                         # Documentación técnica del sistema
 ├── docs/
 │   ├── decisiones.md                 # Decisiones de diseño, alcance y pendientes
+│   ├── glosario.md                   # Nombres anteriores (en inglés) y actuales del código
 │   └── resultados/                   # Benchmark final: CSV, ranking, rutas de ejemplo y hallazgos
 ├── data/
-│   └── adversarial/                  # Casos adversariales hechos a mano (ver su README)
+│   ├── adversarial/                  # Casos adversariales hechos a mano (ver su README)
+│   └── generated/                    # Escenarios del benchmark: semillas 1..5 por categoría y extreme_max
 ├── src/
 │   ├── geometria/                    # Geometría computacional propia
 │   │   ├── Punto.hpp                 # Punto 2D: aritmética, producto cruz, distancia, EPS e INF
@@ -69,7 +71,7 @@ TF-PC/
 │   │   ├── GeneradorDatasets.hpp     # Generador reproducible por semilla (mt19937_64)
 │   │   └── GeneradorDatasets.cpp
 │   ├── solvers/                      # Motores de optimización
-│   │   ├── SolverExacto.hpp          # Branch and bound con cota MST (Small, hasta 12 clientes)
+│   │   ├── SolverExacto.hpp          # Branch and bound con cota MST (Small, hasta 10 clientes)
 │   │   ├── SolverExacto.cpp
 │   │   ├── SolverHeuristico.hpp      # Vecino más cercano, 2-aproximación, 2-opt y búsqueda local iterada
 │   │   ├── SolverHeuristico.cpp
@@ -79,12 +81,12 @@ TF-PC/
 │   │   ├── SolverMision.hpp          # Resolver un escenario completo con el algoritmo elegido
 │   │   └── SolverMision.cpp
 │   ├── juez/                         # Juez y benchmark
-│   │   ├── UsoMemoria.hpp            # Memoria pico del proceso (GetProcessMemoryInfo)
+│   │   ├── UsoMemoria.hpp            # Memoria dinámica: contador en operator new/delete
 │   │   ├── UsoMemoria.cpp
 │   │   ├── Juez.hpp                  # Verificación, veredictos, benchmark y ranking
 │   │   └── Juez.cpp
 │   ├── exportacion/                  # Exportación de resultados
-│   │   ├── Exportador.hpp            # Ruta en TXT y SVG, resultados y ranking en CSV
+│   │   ├── Exportador.hpp            # Ruta en TXT y SVG; resultados, ranking y escenarios en CSV
 │   │   └── Exportador.cpp
 │   └── main.cpp                      # Menú interactivo
 └── tests/
@@ -117,7 +119,7 @@ TF-PC/
    - **Extreme:** $201 \le N \le 1000$, $12 \le S \le 25$, $50 \le M \le 150$, $\sum |P_k| \le 1500$ | TL: 5.0s, ML: 512 MB.
 
    $N$ = clientes, $S$ = estaciones, $M$ = obstáculos, $\sum |P_k|$ = total de vértices de obstáculos.
-6. **Código en español:** identificadores en español sin tildes ni ñ, salvo los términos que la guía usa en inglés (*solver*, *dataset*, *benchmark*, *ranking*, *gap*) y los nombres propios de algoritmos (Dijkstra, Prim, Tarjan). Los formatos de archivo no se traducen.
+6. **Código en español:** identificadores en español sin tildes ni ñ, salvo los términos que la guía usa en inglés (*solver*, *dataset*, *benchmark*, *ranking*, *gap*, *branch and bound*, *2-opt*) y los nombres propios de algoritmos (Dijkstra, Prim, Tarjan). Los formatos de archivo no se traducen.
 
 ---
 
@@ -146,12 +148,12 @@ El programa se ejecuta desde la raíz del proyecto, porque las rutas por defecto
 
 | Opción | Qué hace |
 | --- | --- |
-| 1. Generar datasets | Crea las semillas 1..N de cada categoría y el peor caso `extreme_max` en `data/generated/`, con la batería calculada por búsqueda binaria. |
-| 2. Resolver un escenario | Lee un escenario, deja elegir el algoritmo, muestra costo, recargas, excluidos, tiempo y memoria, y exporta la ruta en `output/` como TXT y como dibujo SVG, que se abre con cualquier navegador. |
-| 3. Ejecutar juez y benchmark | Corre todos los algoritmos sobre los escenarios de una carpeta (y los adversariales), verifica cada ruta, da veredictos OK/WA/TLE/MLE, calcula el gap y muestra el ranking por categoría. Guarda `output/judge/results.csv`, `output/judge/ranking.csv` y las rutas. Para que la memoria sea por caso, debe ser lo primero que se ejecuta al abrir el programa. |
+| 1. Generar datasets | Crea las semillas 1..N de cada categoría y el peor caso `extreme_max` en `data/generated/`, con la batería calculada por búsqueda binaria. Con los valores por defecto reescribe los archivos versionados con el mismo contenido. |
+| 2. Resolver un escenario | Lee un escenario, deja elegir el algoritmo, muestra costo, recargas, excluidos, tiempo y memoria dinámica, y exporta la ruta en `output/` como TXT y como dibujo SVG, que se abre con cualquier navegador. |
+| 3. Ejecutar juez y benchmark | Corre todos los algoritmos sobre los escenarios de una carpeta (y los adversariales), verifica cada ruta, da veredictos OK/WA/TLE/MLE, calcula el gap y muestra el ranking por categoría. Guarda `output/judge/results.csv`, `output/judge/ranking.csv`, `output/judge/escenarios.csv` (grafo y red de recarga de cada escenario) y las rutas. La memoria de cada ruta es la memoria dinámica pico de su caso. |
 | 4. Analizar red de recarga | Muestra estaciones alcanzables, estaciones críticas (puntos de articulación), red mínima de soporte y autonomía mínima. |
 
-Con MinGW el ejecutable se enlaza estático, así que funciona en otra PC con Windows sin instalar nada. Si el programa se recibe ya compilado, `geodrone.exe` está en la carpeta raíz y se abre desde ahí (con doble clic o desde una consola), para que encuentre `data/`.
+Con MinGW el ejecutable se enlaza estático, así que funciona en otra PC con Windows sin instalar nada. Para entregarlo compilado, se copia `geodrone.exe` a la carpeta raíz del proyecto y se abre desde ahí (con doble clic o desde una consola), para que encuentre `data/`.
 
 Para depurar (por ejemplo en CLion o VS Code), compilar en Debug, que no optimiza:
 

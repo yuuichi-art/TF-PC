@@ -2,6 +2,7 @@
 #define GEODRONE_SOLVERMISION_HPP
 
 #include "Ruta.hpp"
+#include "PlanificadorRecargas.hpp"
 #include "../grafo/RedRecarga.hpp"
 #include "../grafo/GrafoMision.hpp"
 #include "../escenario/Escenario.hpp"
@@ -39,7 +40,8 @@ const std::vector<Algoritmo>& todosLosAlgoritmos();
  * Preparar una vez y resolver varias permite que el juez compare algoritmos sin reconstruir
  * el grafo. El tiempo de una ruta es preparación + resolución, como si se resolviera sola.
  *
- * Guarda el grafo y la red como miembros, que se referencian entre sí: no se puede copiar.
+ * Guarda el grafo, la red y el planificador como miembros, que se referencian entre sí: no se
+ * puede copiar.
  */
 class SolverMision {
 public:
@@ -59,6 +61,7 @@ public:
 
     const GrafoMision& mision() const { return mision_; }
     const RedRecarga& red() const { return red_; }
+    const PlanificadorRecargas& planificador() const { return planificador_; }
     const std::vector<ClienteExcluido>& excluidos() const { return excluidos_; }
     const std::vector<int>& clientesAtendibles() const { return atendibles_; }   // Claves
     double preparacionMs() const { return preparacionMs_; }
@@ -73,6 +76,7 @@ private:
     std::chrono::steady_clock::time_point inicioConstruccion_;
     GrafoMision mision_;
     RedRecarga red_;              // Referencia a mision_: se declara después
+    PlanificadorRecargas planificador_;   // Referencia a mision_ y red_: se declara después de ambos
     std::vector<int> atendibles_;
     std::vector<ClienteExcluido> excluidos_;
 

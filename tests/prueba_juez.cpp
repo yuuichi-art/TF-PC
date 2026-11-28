@@ -2,6 +2,7 @@
 #undef NDEBUG
 
 #include "../src/juez/Juez.hpp"
+#include "../src/juez/UsoMemoria.hpp"
 #include "../src/exportacion/Exportador.hpp"
 #include "../src/escenario/GeneradorDatasets.hpp"
 #include "../src/escenario/ArchivoEscenario.hpp"
@@ -106,6 +107,10 @@ void probarRechazaRutasInvalidas(const std::string& carpeta) {
     esperarRechazo(aMano, solver, r, "no empieza y termina en la base");
 
     r = buena;
+    r.trayectoria.insert(r.trayectoria.begin() + 1, PuntoRuta{Punto(-5, 0), "V"});   // Sale del área
+    esperarRechazo(aMano, solver, r, "el punto 1 (V) sale del area");
+
+    r = buena;
     r.costo += 5;
     esperarRechazo(aMano, solver, r, "costo informado");
 
@@ -162,7 +167,7 @@ FilaJuez crearFila(Categoria categoria, const std::string& algoritmo, const std:
 }
 
 void probarRanking() {
-    std::cout << "[PRUEBA] 4. Ranking: mas casos OK, luego menor gap, luego menor tiempo..." << std::endl;
+    std::cout << "[PRUEBA] 4. Ranking: mas casos OK, luego menor gap, luego el nombre..." << std::endl;
 
     std::vector<FilaJuez> filas = {
         crearFila(Categoria::SMALL, "lento", "OK", 0.0, 10.0),
@@ -178,8 +183,9 @@ void probarRanking() {
     std::vector<FilaRanking> ranking = Juez::armarRanking(filas);
     assert(ranking.size() == 5);
 
-    // Small: preciso (2 OK, gap 0) > rapido (2 OK, gap 1, 5 ms) > lento (2 OK, gap 1, 10 ms) > fallado (1 OK).
-    const std::vector<std::string> esperado = {"preciso", "rapido", "lento", "fallado"};
+    // Small: preciso (2 OK, gap 0) > lento y rapido (2 OK, gap 1: empatan y decide el nombre,
+    // aunque rapido tarde la mitad) > fallado (1 OK).
+    const std::vector<std::string> esperado = {"preciso", "lento", "rapido", "fallado"};
     for (size_t i = 0; i < esperado.size(); ++i) {
         assert(ranking[i].categoria == Categoria::SMALL);
         assert(ranking[i].algoritmo == esperado[i] && ranking[i].posicion == static_cast<int>(i) + 1);
@@ -187,6 +193,15 @@ void probarRanking() {
     assert(ranking[1].casosOk == 2 && ranking[1].casos == 2 && std::abs(ranking[1].gapMedio - 1.0) < 1e-9);
     assert(ranking[3].casosOk == 1 && ranking[3].casos == 2);
     assert(ranking[4].categoria == Categoria::MEDIUM && ranking[4].posicion == 1);
+
+    // Reproducible: con el mismo gap, los tiempos de cada corrida (aquí, invertidos) no cambian el orden.
+    for (bool invertido : {false, true}) {
+        double tiempoBeta = invertido ? 0.085 : 0.080;
+        double tiempoAlfa = invertido ? 0.080 : 0.085;
+        std::vector<FilaRanking> orden = Juez::armarRanking({crearFila(Categoria::LARGE, "beta", "OK", 1.0, tiempoBeta),
+                                                             crearFila(Categoria::LARGE, "alfa", "OK", 1.0, tiempoAlfa)});
+        assert(orden[0].algoritmo == "alfa" && orden[1].algoritmo == "beta");
+    }
 
     std::cout << "  -> OK\n" << std::endl;
 }
@@ -201,7 +216,8 @@ void probarEjecucionCompleta(const std::string& carpeta) {
     const std::string salida = "tmp_prueba_judge";
     std::filesystem::remove_all(salida);
     std::ostringstream registro;
-    std::vector<FilaJuez> filas = Juez::ejecutar(archivos, salida + "/routes", registro);
+    ResultadoBenchmark resultado = Juez::ejecutar(archivos, salida + "/routes", registro);
+    const std::vector<FilaJuez>& filas = resultado.rutas;
 
     // 5 casos x 6 algoritmos (en los adversariales el exacto sí corre).
     assert(filas.size() == 30);
@@ -210,6 +226,7 @@ void probarEjecucionCompleta(const std::string& carpeta) {
     for (const FilaJuez& fila : filas) {
         assert(fila.veredicto == "OK");
         assert(fila.gapMejor >= -1e-9 && fila.gapCota >= -1e-9);
+        assert(fila.memoriaMB > 0);    // Cada caso reserva al menos su grafo de misión
     }
     // Cada caso tiene al menos una ruta con gap 0 contra la mejor.
     for (const std::string& archivo : archivos) {
@@ -227,11 +244,54 @@ void probarEjecucionCompleta(const std::string& carpeta) {
                        "memoria_mb,gap_mejor,gap_cota\n", 0) == 0);
     assert(std::count(texto.begin(), texto.end(), '\n') == 31);
 
+    // Una fila por escenario, con las exclusiones que describe data/adversarial/README.md.
+    assert(resultado.escenarios.size() == 5);
+    for (const FilaEscenario& fila : resultado.escenarios) {
+        assert(fila.nodosGrafo > fila.clientes + fila.estaciones);   // Incluye vértices de obstáculos
+        assert(fila.aristasGrafo > 0 && fila.costoRedSoporte >= 0);
+        int obstaculosEsperados = fila.escenario == "adv_enclosed" ? 1 : 0;
+        int bateriaEsperados = fila.escenario == "adv_unreachable_battery" ? 1 : 0;
+        assert(fila.excluidosObstaculos == obstaculosEsperados);
+        assert(fila.excluidosBateria == bateriaEsperados);
+        // Hay excluidos por batería justo cuando la autonomía mínima supera la del escenario.
+        assert(fila.autonomiaMinima > 0);
+        assert((fila.excluidosBateria > 0) == (fila.autonomiaMinima > fila.bateria));
+    }
+    std::ostringstream csvEscenarios;
+    Exportador::escribirEscenariosCsv(resultado.escenarios, csvEscenarios);
+    std::string textoEscenarios = csvEscenarios.str();
+    assert(textoEscenarios.rfind("escenario,categoria,clientes,estaciones,", 0) == 0);
+    assert(std::count(textoEscenarios.begin(), textoEscenarios.end(), '\n') == 6);
+
     std::vector<FilaRanking> ranking = Juez::armarRanking(filas);
     assert(ranking.size() == 6 && ranking.front().posicion == 1 && ranking.back().posicion == 6);
     for (const FilaRanking& fila : ranking) assert(fila.casosOk == 5 && fila.casos == 5);
 
     std::filesystem::remove_all(salida);
+
+    std::cout << "  -> OK\n" << std::endl;
+}
+
+void probarMedicionMemoria() {
+    std::cout << "[PRUEBA] 6. Medicion de memoria dinamica..." << std::endl;
+
+    // El bloque es global a propósito: un vector local que no se usa para nada lo puede
+    // eliminar el compilador con -O3 (el estándar permite omitir esas reservas).
+    static std::vector<char> bloque;
+
+    double inicio = memoriaActualMB();
+    reiniciarPicoMemoria();
+    bloque.assign(4 * 1024 * 1024, 1);   // 4 MB
+    assert(memoriaActualMB() - inicio >= 4.0);
+    bloque.clear();
+    bloque.shrink_to_fit();
+    // Al liberar, la memoria actual vuelve a la del inicio, pero el pico recuerda los 4 MB.
+    assert(std::abs(memoriaActualMB() - inicio) < 1e-9);
+    assert(memoriaPicoMB() - inicio >= 4.0);
+
+    // Al reiniciar, el pico vuelve a la memoria actual: el bloque anterior ya no cuenta.
+    reiniciarPicoMemoria();
+    assert(std::abs(memoriaPicoMB() - memoriaActualMB()) < 1e-9);
 
     std::cout << "  -> OK\n" << std::endl;
 }
@@ -252,6 +312,7 @@ int main(int argc, char* argv[]) {
     probarVeredictos();
     probarRanking();
     probarEjecucionCompleta(carpetaAdversarial);
+    probarMedicionMemoria();
 
     std::cout << "=========================================================" << std::endl;
     std::cout << "   TODAS LAS PRUEBAS DEL JUEZ PASARON CON EXITO          " << std::endl;

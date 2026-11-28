@@ -84,11 +84,6 @@ target_include_directories(geodrone_nucleo PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-# Memoria pico del proceso: GetProcessMemoryInfo está en psapi en Windows.
-if(WIN32)
-    target_link_libraries(geodrone_nucleo PUBLIC psapi)
-endif()
-
 # 1. Ejecutable Principal / CLI
 add_executable(geodrone
     src/main.cpp

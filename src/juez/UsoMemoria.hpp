@@ -4,13 +4,32 @@
 namespace geodrone {
 
 /**
- * @brief Memoria pico del proceso en MB: el máximo de memoria física (working set) que usó
- * desde que empezó. En Windows se lee con GetProcessMemoryInfo; en otros sistemas devuelve 0.
+ * @brief Medición de la memoria dinámica (heap) del programa, para el juez (RF14).
  *
- * Es un máximo histórico que nunca baja: por eso el juez ejecuta los casos de menor a mayor,
- * y así la cifra de cada caso corresponde al caso más grande ejecutado hasta ese momento.
+ * UsoMemoria.cpp reemplaza los operadores globales new y delete por versiones que cuentan los
+ * bytes reservados y liberados. Así la medición:
+ * - es la misma en Windows, Linux y macOS, porque solo usa C++ estándar;
+ * - se puede tomar por caso y por algoritmo, reiniciando el pico, sin abrir un proceso nuevo;
+ * - cuenta solo lo que el programa pide con new (vectores, cadenas, mapas...), que es donde
+ *   viven el grafo, la matriz y las rutas. No incluye la pila ni el código del ejecutable.
+ *
+ * El programa tiene un solo hilo, así que los contadores no necesitan sincronización.
+ *
+ * Uso típico, para medir un trabajo:
+ *     double inicio = memoriaActualMB();
+ *     reiniciarPicoMemoria();
+ *     ...trabajo...
+ *     double usada = memoriaPicoMB() - inicio;
  */
+
+// Memoria dinámica reservada en este momento, en MB.
+double memoriaActualMB();
+
+// Mayor memoria dinámica reservada desde el último reiniciarPicoMemoria(), en MB.
 double memoriaPicoMB();
+
+// El pico pasa a ser la memoria actual: lo que se reserve después se mide desde aquí.
+void reiniciarPicoMemoria();
 
 } // namespace geodrone
 

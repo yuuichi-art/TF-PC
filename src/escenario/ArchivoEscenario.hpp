@@ -21,6 +21,15 @@ namespace ArchivoEscenario {
     /**
      * @brief Lee un escenario desde un flujo.
      * Lanza std::runtime_error con la línea y lo que se esperaba si el contenido no es válido.
+     * También es un error un punto fuera de AREA (el límite operativo) o la base dentro de un
+     * obstáculo; una estación o un cliente dentro de un obstáculo se acepta y queda aislado.
+     *
+     * Precondiciones que no se validan, porque comprobarlas costaría más que el caso que evitan:
+     * - Coordenadas enteras o con pocos decimales en un rango acotado (docs/decisiones.md §2): la
+     *   tolerancia EPS es absoluta, así que con escalas muy chicas los giros casi colineales se
+     *   tomarían como colineales.
+     * - Polígonos simples: con un polígono que se corta a sí mismo, punto en polígono sigue la
+     *   regla par-impar y el interior puede no ser el que se quería dibujar.
      */
     Escenario leer(std::istream& entrada);
 
@@ -31,7 +40,7 @@ namespace ArchivoEscenario {
 
     /**
      * @brief Escribe un escenario en el mismo formato que leer() acepta.
-     * Lanza std::invalid_argument si el nombre está vacío o tiene espacios.
+     * Lanza std::invalid_argument si el nombre está vacío o tiene espacios o comas.
      */
     void escribir(const Escenario& escenario, std::ostream& salida);
 

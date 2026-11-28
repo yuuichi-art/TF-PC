@@ -1,4 +1,5 @@
 #include "SolverHeuristico.hpp"
+#include "PlanificadorRecargas.hpp"
 #include "../grafo/ArbolMinimo.hpp"
 #include "../escenario/Aleatorio.hpp"
 
@@ -33,6 +34,28 @@ std::vector<int> doblePuente(const std::vector<int>& orden, std::mt19937_64& rng
     resultado.insert(resultado.end(), orden.begin() + p1, orden.begin() + p2);      // B
     resultado.insert(resultado.end(), orden.begin() + p3, orden.end());             // D
     return resultado;
+}
+
+// Costo real del orden: distancia volada con las recargas insertadas (infinito si no hay ruta).
+double costoConRecargas(const PlanificadorRecargas& planificador, const std::vector<int>& orden) {
+    PlanRecargas plan = planificador.planificar(orden);
+    return plan.factible ? plan.costo : INF;
+}
+
+// Prueba todos los órdenes de `orden` y devuelve el de menor costo con recargas. Solo para
+// pocos clientes: son n! órdenes. Ante un empate se queda con `orden`.
+std::vector<int> mejorOrdenEnumerando(const PlanificadorRecargas& planificador, std::vector<int> orden) {
+    std::vector<int> mejor = orden;
+    double mejorCosto = costoConRecargas(planificador, orden);
+    std::sort(orden.begin(), orden.end());   // next_permutation recorre todos desde el orden menor
+    do {
+        double costo = costoConRecargas(planificador, orden);
+        if (costo < mejorCosto - MEJORA_MINIMA) {
+            mejor = orden;
+            mejorCosto = costo;
+        }
+    } while (std::next_permutation(orden.begin(), orden.end()));
+    return mejor;
 }
 
 } // namespace
@@ -129,16 +152,24 @@ bool aplicar2Opt(const std::vector<std::vector<double>>& distancias, int base, s
     return terminado;
 }
 
-ResultadoBusquedaIterada busquedaLocalIterada(const std::vector<std::vector<double>>& distancias, int base,
+ResultadoBusquedaIterada busquedaLocalIterada(const PlanificadorRecargas& planificador,
                                               const std::vector<int>& ordenInicial, uint64_t semilla,
                                               int maxIteraciones, Reloj::time_point limite) {
+    const auto& distancias = planificador.mision().distancias();
+    int base = planificador.mision().claveBase();
+
     ResultadoBusquedaIterada resultado;
     resultado.orden = ordenInicial;
     resultado.cortadaPorTiempo = !aplicar2Opt(distancias, base, resultado.orden, limite);
-    double mejorCosto = costoCiclo(distancias, base, resultado.orden);
+    double mejorCosto = costoConRecargas(planificador, resultado.orden);
 
-    // Double-bridge necesita al menos 4 clientes para cortar la ruta en cuatro tramos.
-    if (resultado.orden.size() < 4) return resultado;
+    // Double-bridge necesita al menos 4 clientes para cortar la ruta en cuatro tramos. Con menos
+    // hay a lo sumo 3! = 6 órdenes: se prueban todos con el costo con recargas, así la búsqueda
+    // también optimiza la ruta que se vuela en los casos más chicos (y da el óptimo del exacto).
+    if (resultado.orden.size() < 4) {
+        resultado.orden = mejorOrdenEnumerando(planificador, resultado.orden);
+        return resultado;
+    }
 
     std::mt19937_64 rng(semilla);
     while (resultado.iteraciones < maxIteraciones && !resultado.cortadaPorTiempo) {
@@ -152,7 +183,7 @@ ResultadoBusquedaIterada busquedaLocalIterada(const std::vector<std::vector<doub
             resultado.cortadaPorTiempo = true;   // La candidata quedó a medias: no se considera
             break;
         }
-        double costo = costoCiclo(distancias, base, candidato);
+        double costo = costoConRecargas(planificador, candidato);
         if (costo < mejorCosto - MEJORA_MINIMA) {
             resultado.orden = std::move(candidato);
             mejorCosto = costo;

@@ -57,8 +57,7 @@ x86/
 Debug/
 Release/
 
-# Datasets and outputs
-data/generated/
+# Outputs (data/generated/ sí se versiona: es la entrada exacta del benchmark de docs/resultados/)
 output/
 benchmarks/results/
 *.csv.tmp

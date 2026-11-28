@@ -1,4 +1,5 @@
 #include "ArchivoEscenario.hpp"
+#include "../geometria/Geometria.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -92,6 +93,18 @@ public:
         return Punto(x, y);
     }
 
+    // AREA es el límite operativo: el rectángulo [0, ancho] x [0, alto]. Basta con que todos los
+    // puntos estén dentro, porque el rectángulo es convexo: todo tramo recto entre dos puntos
+    // del rectángulo queda dentro de él, y las trayectorias solo unen puntos del escenario.
+    Punto leerPuntoEnArea(const std::string& deQue, double ancho, double alto) {
+        Punto punto = leerPunto(deQue);
+        bool dentro = punto.x >= 0 && punto.x <= ancho && punto.y >= 0 && punto.y <= alto;
+        if (!dentro) {
+            fallarEnUltima("el punto " + deQue + " esta fuera del area");
+        }
+        return punto;
+    }
+
     // Tras los obstáculos no debe quedar nada: así se detectan cantidades mal escritas.
     void esperarFin() {
         if (posicion_ < palabras_.size()) {
@@ -131,30 +144,38 @@ private:
     }
 };
 
-// Bloque "ETIQUETA cantidad" seguido de un punto por elemento (estaciones o clientes).
-// nombrePlural y delElemento solo sirven para los mensajes de error ("clientes", "del cliente").
-std::vector<Punto> leerBloquePuntos(LectorPalabras& lector, const std::string& etiqueta,
+// Bloque "ETIQUETA cantidad" seguido de un punto por elemento (estaciones o clientes), cada uno
+// dentro del área. nombrePlural y delElemento solo sirven para los mensajes de error
+// ("clientes", "del cliente").
+std::vector<Punto> leerBloquePuntos(LectorPalabras& lector, const Escenario& escenario, const std::string& etiqueta,
                                     const std::string& nombrePlural, const std::string& delElemento) {
     lector.esperarEtiqueta(etiqueta);
     int cantidad = lector.leerCantidad("la cantidad de " + nombrePlural);
     std::vector<Punto> puntos;
     puntos.reserve(cantidad);
     for (int i = 0; i < cantidad; ++i) {
-        puntos.push_back(lector.leerPunto(delElemento + " " + std::to_string(i + 1)));
+        puntos.push_back(lector.leerPuntoEnArea(delElemento + " " + std::to_string(i + 1),
+                                                escenario.anchoArea, escenario.altoArea));
     }
     return puntos;
 }
 
+// El nombre va en los CSV del juez, separados por comas: con una coma, las columnas se correrían.
+bool tieneComa(const std::string& nombre) {
+    return nombre.find(',') != std::string::npos;
+}
+
 // El nombre se lee como una sola palabra: con espacios el archivo no se podría volver a leer.
 void validarNombre(const std::string& nombre) {
-    bool valido = !nombre.empty() &&
+    bool valido = !nombre.empty() && !tieneComa(nombre) &&
                  std::none_of(nombre.begin(), nombre.end(), [](unsigned char c) { return std::isspace(c) != 0; });
     if (!valido) {
-        throw std::invalid_argument("el nombre del escenario no puede estar vacio ni tener espacios: '" + nombre + "'");
+        throw std::invalid_argument("el nombre del escenario no puede estar vacio ni tener espacios ni comas: '" +
+                                    nombre + "'");
     }
 }
 
-std::vector<Poligono> leerObstaculos(LectorPalabras& lector) {
+std::vector<Poligono> leerObstaculos(LectorPalabras& lector, const Escenario& escenario) {
     lector.esperarEtiqueta("OBSTACLES");
     int cantidad = lector.leerCantidad("la cantidad de obstaculos");
     std::vector<Poligono> obstaculos;
@@ -168,11 +189,23 @@ std::vector<Poligono> leerObstaculos(LectorPalabras& lector) {
         std::vector<Punto> vertices;
         vertices.reserve(cantidadVertices);
         for (int v = 0; v < cantidadVertices; ++v) {
-            vertices.push_back(lector.leerPunto("del vertice " + std::to_string(v + 1) + " del obstaculo " + numero));
+            vertices.push_back(lector.leerPuntoEnArea("del vertice " + std::to_string(v + 1) + " del obstaculo " + numero,
+                                                      escenario.anchoArea, escenario.altoArea));
         }
         obstaculos.emplace_back(i + 1, vertices, "Obs" + std::to_string(i + 1));
     }
     return obstaculos;
+}
+
+// Con la base dentro de un obstáculo el dron no puede despegar: es un error del archivo.
+// Una estación o un cliente dentro de un obstáculo no lo es: queda aislado y se trata como
+// inalcanzable (un cliente se excluye por OBSTACLES). Tocar el borde está permitido.
+void validarBase(const Escenario& escenario) {
+    for (const Poligono& obstaculo : escenario.obstaculos) {
+        if (Geometria::estaEstrictamenteDentro(escenario.base, obstaculo)) {
+            throw std::runtime_error("la base esta dentro del obstaculo " + std::to_string(obstaculo.id));
+        }
+    }
 }
 
 } // namespace
@@ -183,6 +216,9 @@ Escenario leer(std::istream& entrada) {
 
     lector.esperarEtiqueta("NAME");
     escenario.nombre = lector.leerPalabra("el nombre del escenario");
+    if (tieneComa(escenario.nombre)) {
+        lector.fallarEnUltima("el nombre del escenario no puede tener comas: '" + escenario.nombre + "'");
+    }
 
     lector.esperarEtiqueta("CATEGORY");
     std::string textoCategoria = lector.leerPalabra("la categoria");
@@ -208,12 +244,13 @@ Escenario leer(std::istream& entrada) {
     }
 
     lector.esperarEtiqueta("DEPOT");
-    escenario.base = lector.leerPunto("de la base");
+    escenario.base = lector.leerPuntoEnArea("de la base", escenario.anchoArea, escenario.altoArea);
 
-    escenario.estaciones = leerBloquePuntos(lector, "STATIONS", "estaciones", "de la estacion");
-    escenario.clientes = leerBloquePuntos(lector, "CLIENTS", "clientes", "del cliente");
-    escenario.obstaculos = leerObstaculos(lector);
+    escenario.estaciones = leerBloquePuntos(lector, escenario, "STATIONS", "estaciones", "de la estacion");
+    escenario.clientes = leerBloquePuntos(lector, escenario, "CLIENTS", "clientes", "del cliente");
+    escenario.obstaculos = leerObstaculos(lector, escenario);
     lector.esperarFin();
+    validarBase(escenario);
 
     return escenario;
 }

@@ -37,6 +37,15 @@ namespace Exportador {
     void guardarResultadosCsv(const std::vector<FilaJuez>& filas, const std::string& nombreArchivo);
 
     /**
+     * @brief Escenarios del juez, uno por fila, con las columnas escenario,categoria,clientes,
+     * estaciones,obstaculos,vertices_obstaculos,nodos_grafo,aristas_grafo,preparacion_ms,bateria,
+     * autonomia_minima,costo_red_soporte,tramo_max_red,estaciones_criticas,excluidos_obstaculos,
+     * excluidos_bateria.
+     */
+    void escribirEscenariosCsv(const std::vector<FilaEscenario>& filas, std::ostream& salida);
+    void guardarEscenariosCsv(const std::vector<FilaEscenario>& filas, const std::string& nombreArchivo);
+
+    /**
      * @brief Ranking por categoría: categoria,posicion,algoritmo,casos_ok,casos,gap_medio,tiempo_medio_ms.
      */
     void escribirRankingCsv(const std::vector<FilaRanking>& ranking, std::ostream& salida);

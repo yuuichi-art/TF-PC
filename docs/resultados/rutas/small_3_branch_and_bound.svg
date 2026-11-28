@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840.00" height="894.00" viewBox="0 0 840.00 894.00">
 <rect width="840.00" height="894.00" fill="#ffffff"/>
-<text x="20.00" y="26" font-family="sans-serif" font-size="15" fill="#111827"><tspan font-weight="bold">small_3</tspan>  branch_and_bound  |  costo 4583.81  |  recargas 3  |  excluidos 0</text>
+<text x="20.00" y="26" font-family="sans-serif" font-size="15" fill="#111827"><tspan font-weight="bold">small_3</tspan>  branch_and_bound  |  costo 4216.98  |  recargas 3  |  excluidos 0</text>
 <rect class="area" x="20.00" y="40.00" width="800.00" height="800.00" fill="#f9fafb" stroke="#d1d5db"/>
 <polygon class="obstacle" points="356.80,424.80 380.00,461.60 403.20,440.00 476.00,370.40 372.00,393.60" fill="#9ca3af" fill-opacity="0.6" stroke="#4b5563" stroke-width="1"/>
-<polyline class="route" points="388.00,508.00 192.00,636.80 28.00,799.20 111.20,482.40 54.40,338.40 290.40,108.00 697.60,150.40 340.00,57.60 521.60,300.80 558.40,506.40 388.00,508.00 772.80,767.20 388.00,508.00" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linejoin="round" opacity="0.9"/>
+<polyline class="route" points="388.00,508.00 192.00,636.80 28.00,799.20 111.20,482.40 388.00,508.00 558.40,506.40 772.80,767.20 388.00,508.00 356.80,424.80 290.40,108.00 340.00,57.60 697.60,150.40 521.60,300.80 388.00,508.00" fill="none" stroke="#2563eb" stroke-width="1.5" stroke-linejoin="round" opacity="0.9"/>
 <circle class="client" cx="558.40" cy="506.40" r="4.00" fill="#111827"/>
 <text x="564.40" y="500.40" font-family="sans-serif" font-size="10" fill="#374151">C1</text>
 <circle class="client" cx="772.80" cy="767.20" r="4.00" fill="#111827"/>

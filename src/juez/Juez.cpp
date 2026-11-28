@@ -49,6 +49,10 @@ Punto puntoDe(const Escenario& s, char tipo, int numero) {
     return s.clientes[numero - 1];
 }
 
+bool estaEnArea(const Escenario& s, const Punto& p) {
+    return p.x >= 0 && p.x <= s.anchoArea && p.y >= 0 && p.y <= s.altoArea;
+}
+
 double porcentajeSobre(double valor, double referencia) {
     return referencia > 0 ? 100.0 * (valor / referencia - 1.0) : 0.0;
 }
@@ -94,6 +98,11 @@ ResultadoVerificacion verificarRuta(const Escenario& escenario, const SolverMisi
                 return falla(p.etiqueta + " no esta en las coordenadas del escenario");
             }
             etiquetasClave.push_back(p.etiqueta);
+        }
+        // Límite operativo: con todos los puntos dentro del rectángulo, cada tramo recto también
+        // lo está, porque el rectángulo es convexo.
+        if (!estaEnArea(escenario, p.punto)) {
+            return falla("el punto " + std::to_string(i) + " (" + p.etiqueta + ") sale del area");
         }
         if (i == 0) continue;
 
@@ -165,16 +174,61 @@ std::vector<std::string> buscarEscenarios(const std::string& carpeta) {
 
 namespace {
 
-// Resuelve un escenario con cada algoritmo, guarda y verifica cada ruta, y le da veredicto y gap.
-std::vector<FilaJuez> juzgarEscenario(const Escenario& s, const std::string& carpetaRutas) {
+// Lo que el juez obtiene de un escenario: sus rutas juzgadas y su descripción.
+struct CasoJuzgado {
+    std::vector<FilaJuez> rutas;
+    FilaEscenario escenario;
+};
+
+// Tamaño, grafo y red de recarga del escenario, con lo que el solver ya preparó.
+FilaEscenario describirEscenario(const Escenario& s, const SolverMision& solver) {
+    FilaEscenario fila;
+    fila.escenario = s.nombre;
+    fila.categoria = s.categoria;
+    fila.clientes = s.numClientes();
+    fila.estaciones = s.numEstaciones();
+    fila.obstaculos = s.numObstaculos();
+    fila.verticesObstaculos = s.totalVerticesObstaculos();
+    fila.nodosGrafo = solver.mision().grafo().numNodos();
+    fila.aristasGrafo = solver.mision().grafo().numAristas();
+    fila.preparacionMs = solver.preparacionMs();
+    fila.bateria = s.bateria;
+    fila.autonomiaMinima = RedRecarga::autonomiaMinima(solver.mision());
+
+    std::vector<int> nodosSoporte;
+    ArbolMinimo soporte = RedRecarga::arbolSoporte(solver.mision(), nodosSoporte);
+    fila.costoRedSoporte = soporte.costo;
+    fila.tramoMaximoRed = soporte.aristaMaxima;
+    fila.estacionesCriticas = static_cast<int>(solver.red().estacionesCriticas().size());
+
+    for (const ClienteExcluido& cliente : solver.excluidos()) {
+        if (cliente.motivo == "OBSTACLES") {
+            ++fila.excluidosObstaculos;
+        } else {
+            ++fila.excluidosBateria;
+        }
+    }
+    return fila;
+}
+
+// Resuelve un escenario con cada algoritmo, guarda y verifica cada ruta, le da veredicto y gap,
+// y al final describe el escenario.
+CasoJuzgado juzgarEscenario(const Escenario& s, const std::string& carpetaRutas) {
+    // Memoria de una ruta: lo máximo que se usó por encima de la del inicio del caso, en la
+    // preparación o en la resolución. Igual que el tiempo, cuenta como si se resolviera sola.
+    double memoriaInicio = memoriaActualMB();
+    reiniciarPicoMemoria();
     SolverMision solver(s);
+    double memoriaPreparacion = memoriaPicoMB() - memoriaInicio;
     bool casoPequeno = s.categoria == Categoria::SMALL || s.categoria == Categoria::ADVERSARIAL;
 
     std::vector<FilaJuez> filas;
     std::vector<bool> validas;
     for (Algoritmo algoritmo : todosLosAlgoritmos()) {
         if (algoritmo == Algoritmo::BRANCH_AND_BOUND && !(casoPequeno && solver.admiteExacto())) continue;
+        reiniciarPicoMemoria();
         Ruta ruta = solver.resolver(algoritmo);
+        double memoriaResolucion = memoriaPicoMB() - memoriaInicio;
         Exportador::guardarRuta(ruta, carpetaRutas + "/" + ruta.escenario + "_" + ruta.algoritmo + ".txt");
         ResultadoVerificacion verificacion = verificarRuta(s, solver, ruta);
 
@@ -188,17 +242,15 @@ std::vector<FilaJuez> juzgarEscenario(const Escenario& s, const std::string& car
         fila.recargas = ruta.recargas;
         fila.excluidos = static_cast<int>(ruta.excluidos.size());
         fila.tiempoMs = ruta.totalMs();
+        fila.memoriaMB = std::max(memoriaPreparacion, memoriaResolucion);
         filas.push_back(fila);
         validas.push_back(verificacion.valida);
     }
 
-    // Memoria pico al terminar el caso; los veredictos se dan después de medirla.
-    double memoria = memoriaPicoMB();
     LimitesCategoria limites = limitesDe(s.categoria);
     double mejor = INF;
     for (size_t i = 0; i < filas.size(); ++i) {
-        filas[i].memoriaMB = memoria;
-        filas[i].veredicto = veredictoPara(validas[i], filas[i].tiempoMs, memoria, limites);
+        filas[i].veredicto = veredictoPara(validas[i], filas[i].tiempoMs, filas[i].memoriaMB, limites);
         if (filas[i].veredicto == "OK") mejor = std::min(mejor, filas[i].costo);
     }
 
@@ -212,7 +264,7 @@ std::vector<FilaJuez> juzgarEscenario(const Escenario& s, const std::string& car
         fila.gapMejor = esOk ? porcentajeSobre(fila.costo, mejor) : NO_DISPONIBLE;
         fila.gapCota = esOk ? porcentajeSobre(fila.costo, cota) : NO_DISPONIBLE;
     }
-    return filas;
+    return {filas, describirEscenario(s, solver)};
 }
 
 // Avance en consola: una línea por caso y el motivo de cada ruta que no dio OK.
@@ -228,7 +280,13 @@ void imprimirCaso(std::ostream& registro, size_t numero, size_t total, const Esc
     }
     registro << "  [" << std::setw(2) << numero << "/" << total << "] " << std::left << std::setw(26) << s.nombre
         << std::right << std::setw(5) << s.numClientes() << " clientes  " << ok << "/" << filas.size()
-        << " OK  mejor " << std::fixed << std::setprecision(2) << mejor << "\n" << std::flush;
+        << " OK  mejor ";
+    if (ok > 0) {
+        registro << std::fixed << std::setprecision(2) << mejor;
+    } else {
+        registro << "-";   // Ninguna ruta OK: no hay mejor costo que mostrar
+    }
+    registro << "\n" << std::flush;
     for (const FilaJuez& fila : filas) {
         if (fila.veredicto != "OK") {
             registro << "         " << fila.algoritmo << ": " << fila.veredicto
@@ -239,20 +297,21 @@ void imprimirCaso(std::ostream& registro, size_t numero, size_t total, const Esc
 
 } // namespace
 
-std::vector<FilaJuez> ejecutar(const std::vector<std::string>& archivosEscenario, const std::string& carpetaRutas,
-                               std::ostream& registro) {
+ResultadoBenchmark ejecutar(const std::vector<std::string>& archivosEscenario, const std::string& carpetaRutas,
+                            std::ostream& registro) {
     std::vector<Escenario> escenarios;
     for (const std::string& archivo : archivosEscenario) escenarios.push_back(ArchivoEscenario::cargar(archivo));
     std::stable_sort(escenarios.begin(), escenarios.end(),
                      [](const Escenario& a, const Escenario& b) { return tamanoDe(a) < tamanoDe(b); });
 
-    std::vector<FilaJuez> filas;
+    ResultadoBenchmark resultado;
     for (size_t i = 0; i < escenarios.size(); ++i) {
-        std::vector<FilaJuez> filasCaso = juzgarEscenario(escenarios[i], carpetaRutas);
-        imprimirCaso(registro, i + 1, escenarios.size(), escenarios[i], filasCaso);
-        filas.insert(filas.end(), filasCaso.begin(), filasCaso.end());
+        CasoJuzgado caso = juzgarEscenario(escenarios[i], carpetaRutas);
+        imprimirCaso(registro, i + 1, escenarios.size(), escenarios[i], caso.rutas);
+        resultado.rutas.insert(resultado.rutas.end(), caso.rutas.begin(), caso.rutas.end());
+        resultado.escenarios.push_back(caso.escenario);
     }
-    return filas;
+    return resultado;
 }
 
 std::vector<FilaRanking> armarRanking(const std::vector<FilaJuez>& filas) {
@@ -284,10 +343,14 @@ std::vector<FilaRanking> armarRanking(const std::vector<FilaJuez>& filas) {
     std::vector<FilaRanking> ranking;
     for (auto& entrada : porCategoria) {
         std::vector<FilaRanking>& lista = entrada.second;
+        // Con los mismos casos OK y el mismo gap, las rutas son igual de buenas: desempata el
+        // nombre, no el tiempo. Entre rutas iguales el tiempo difiere en ruido de medición
+        // (microsegundos en los casos chicos) y haría que el ranking cambiara entre corridas.
+        // Un margen de tolerancia en el tiempo tampoco sirve: no es transitivo y std::sort lo exige.
         std::sort(lista.begin(), lista.end(), [](const FilaRanking& a, const FilaRanking& b) {
             if (a.casosOk != b.casosOk) return a.casosOk > b.casosOk;
             if (a.gapMedio != b.gapMedio) return a.gapMedio < b.gapMedio;
-            return a.tiempoMedioMs < b.tiempoMedioMs;
+            return a.algoritmo < b.algoritmo;
         });
         for (size_t i = 0; i < lista.size(); ++i) {
             lista[i].posicion = static_cast<int>(i) + 1;

@@ -23,10 +23,6 @@ using namespace geodrone;
 // valores por defecto y el menú termina en lugar de quedar en un bucle.
 bool entradaCerrada = false;
 
-// La memoria pico del proceso nunca baja: si antes del juez se hizo otro trabajo en esta
-// sesión, la memoria de cada caso queda tapada por ese pico anterior.
-bool memoriaUsadaEnSesion = false;
-
 std::string recortar(const std::string& texto) {
     size_t primero = texto.find_first_not_of(" \t\r\n");
     if (primero == std::string::npos) return "";
@@ -147,6 +143,9 @@ void resolverEscenario() {
     Escenario escenario = ArchivoEscenario::cargar(archivo);
     imprimirResumenEscenario(escenario);
 
+    // Memoria del caso, medida como en el juez: lo que se reserva por encima de lo que ya había.
+    double memoriaInicio = memoriaActualMB();
+    reiniciarPicoMemoria();
     SolverMision solver(escenario);
     std::cout << std::fixed << std::setprecision(2)
               << "  Grafo de mision y red de recarga listos en " << solver.preparacionMs() << " ms\n";
@@ -185,7 +184,7 @@ void resolverEscenario() {
     std::cout << "  Tiempo:     " << ruta.totalMs() << " ms = " << ruta.preparacionMs << " de preparacion + "
               << ruta.resolucionMs << " de resolucion (limite " << static_cast<int>(limites.limiteTiempoSegundos * 1000)
               << " ms)\n";
-    std::cout << "  Memoria:    " << memoriaPicoMB() << " MB pico del proceso (limite "
+    std::cout << "  Memoria:    " << memoriaPicoMB() - memoriaInicio << " MB de memoria dinamica pico (limite "
               << static_cast<int>(limites.limiteMemoriaMB) << " MB)\n";
     std::cout << "  Orden:     ";
     imprimirEtiquetas(ruta.orden);
@@ -232,16 +231,13 @@ void ejecutarJuez() {
     }
 
     const std::string salida = "output/judge";
-    if (memoriaUsadaEnSesion) {
-        std::cout << "  Aviso: en esta sesion ya se uso memoria (pico actual " << std::fixed << std::setprecision(1)
-                  << memoriaPicoMB() << " MB). La columna de memoria no sera por caso: para medirla,\n"
-                  << "  ejecute el juez como primera opcion al abrir el programa.\n";
-    }
     std::cout << "  Ejecutando " << archivos.size() << " escenarios de menor a mayor...\n" << std::flush;
-    std::vector<FilaJuez> filas = Juez::ejecutar(archivos, salida + "/routes", std::cout);
+    ResultadoBenchmark resultado = Juez::ejecutar(archivos, salida + "/routes", std::cout);
+    const std::vector<FilaJuez>& filas = resultado.rutas;
     std::vector<FilaRanking> ranking = Juez::armarRanking(filas);
     Exportador::guardarResultadosCsv(filas, salida + "/results.csv");
     Exportador::guardarRankingCsv(ranking, salida + "/ranking.csv");
+    Exportador::guardarEscenariosCsv(resultado.escenarios, salida + "/escenarios.csv");
 
     int ok = 0, wa = 0, tle = 0, mle = 0;
     for (const FilaJuez& fila : filas) {
@@ -252,10 +248,11 @@ void ejecutarJuez() {
     }
     std::cout << "\n  Veredictos: " << ok << " OK, " << wa << " WA, " << tle << " TLE, " << mle << " MLE (de "
               << filas.size() << " ejecuciones)\n";
-    std::cout << "  Ranking por categoria (mas casos OK, luego menor gap medio, luego menor tiempo):";
+    std::cout << "  Ranking por categoria (mas casos OK, luego menor gap medio; con empate, por nombre):";
     imprimirRanking(ranking);
     std::cout << "\n  Resultados en " << salida << "/results.csv, ranking en " << salida
-              << "/ranking.csv y rutas en " << salida << "/routes/\n";
+              << "/ranking.csv, escenarios (grafo y red de recarga) en " << salida
+              << "/escenarios.csv y rutas en " << salida << "/routes/\n";
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -354,7 +351,6 @@ int main() {
         } catch (const std::exception& error) {
             std::cout << "  [ERROR] " << error.what() << '\n';
         }
-        memoriaUsadaEnSesion = true;
         if (entradaCerrada) break;
     }
     std::cout << "Hasta luego.\n";

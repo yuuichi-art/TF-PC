@@ -238,3 +238,12 @@ Son nombres que solo se usan dentro de un archivo.
 | `Juez.cpp` | `NOT_AVAILABLE` → `NO_DISPONIBLE`, `fail` → `falla`, `parseLabel` → `interpretarEtiqueta`, `pointOf` → `puntoDe`, `percentOver` → `porcentajeSobre`, `exclusionIsGenuine` → `exclusionEsReal`, `sizeOf` → `tamanoDe`, `judgeScenario` → `juzgarEscenario`, `printCase` → `imprimirCaso` |
 | `Exportador.cpp` | `Canvas` → `Lienzo`, `escapeXml` → `escaparXml`, `writePoints` → `escribirPuntos`, `writeStation` → `dibujarEstacion`, `writeCross` → `dibujarCruz`, `writeLabel` → `escribirEtiqueta`, `legendText` → `textoLeyenda` |
 | `main.cpp` | `trim` → `recortar`, `askText` → `preguntarTexto`, `askNumber` → `preguntarNumero`, `printBanner` → `imprimirPortada`, `printScenarioSummary` → `imprimirResumenEscenario`, `printLabels` → `imprimirEtiquetas`, `generateDatasets` → `generarDatasets`, `solveScenario` → `resolverEscenario`, `printRanking` → `imprimirRanking`, `runJudge` → `ejecutarJuez`, `analyzeNetwork` → `analizarRed`, `inputClosed` → `entradaCerrada`, `sessionUsedMemory` → `memoriaUsadaEnSesion` |
+
+## Cambios posteriores al renombrado
+
+El glosario refleja el código al cerrar el renombrado. Después cambió lo siguiente, y los nombres de la izquierda ya no existen:
+
+| Nombre del glosario | Qué pasó |
+| --- | --- |
+| `memoriaUsadaEnSesion` (`main.cpp`) | Eliminada: la memoria se mide por caso con el contador de `UsoMemoria`, así que ya no importa qué se ejecutó antes del juez. |
+| `memoriaPicoMB` | Se conserva, pero ahora es el pico de memoria dinámica desde `reiniciarPicoMemoria()`, no el pico del proceso. |

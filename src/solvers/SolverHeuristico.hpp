@@ -7,15 +7,17 @@
 
 namespace geodrone {
 
+class PlanificadorRecargas;
+
 /**
  * @brief Heurísticas para Medium, Large y Extreme (RF08), sobre el orden de visita.
  *
- * Como el solver exacto, trabajan sobre la matriz de distancias del grafo de misión y
- * devuelven las claves de los clientes en orden de visita, sin la base; las recargas se
+ * Devuelven las claves de los clientes en orden de visita, sin la base; las recargas se
  * insertan después (docs/decisiones.md §3). Todas suponen que los clientes son alcanzables.
  *
  * - Constructivas: vecino más cercano (greedy) y 2-aproximación por árbol de expansión mínima.
- * - Mejora: 2-opt y búsqueda local iterada (aleatoria, con semilla).
+ * - Mejora: 2-opt, sobre la matriz de distancias (sin recargas), y búsqueda local iterada
+ *   (aleatoria, con semilla), que elige entre candidatas por el costo real con recargas.
  */
 namespace SolverHeuristico {
 
@@ -72,14 +74,23 @@ namespace SolverHeuristico {
     /**
      * @brief Búsqueda local iterada: parte del 2-opt de la ruta inicial y en cada iteración la
      * perturba con un double-bridge aleatorio (corta la ruta en cuatro tramos A B C D y la arma
-     * como A C B D), la mejora con 2-opt y se queda con ella si es más corta. La perturbación
-     * saca a 2-opt de su óptimo local con un cambio que 2-opt no puede deshacer en un paso.
+     * como A C B D), la mejora con 2-opt y se queda con ella si su ruta con recargas es más corta.
+     * La perturbación saca a 2-opt de su óptimo local con un cambio que 2-opt no puede deshacer
+     * en un paso.
+     *
+     * Dos costos distintos: 2-opt compara aristas de la matriz, O(1) por intercambio; la
+     * aceptación compara el costo real que da el planificador, O(n · R^2) por candidata. Así
+     * optimiza la ruta que se vuela sin pagar el planificador en cada intercambio.
+     *
+     * Con menos de 4 clientes no hay double-bridge posible: en su lugar prueba los a lo sumo
+     * 3! = 6 órdenes con el costo con recargas y devuelve el mejor (iteraciones queda en 0).
      *
      * Reproducible: la misma semilla y el mismo número de iteraciones dan la misma ruta, salvo que
      * el límite de tiempo la corte antes.
-     * Complejidad: O(iteraciones · costo de 2-opt). Espacio O(n).
+     * Complejidad: O(iteraciones · (costo de 2-opt + n · R^2)). Espacio O(n).
+     * @param planificador Planificador de recargas del escenario; también da la matriz y la base.
      */
-    ResultadoBusquedaIterada busquedaLocalIterada(const std::vector<std::vector<double>>& distancias, int base,
+    ResultadoBusquedaIterada busquedaLocalIterada(const PlanificadorRecargas& planificador,
                                                   const std::vector<int>& ordenInicial, uint64_t semilla,
                                                   int maxIteraciones = ITERACIONES_POR_DEFECTO,
                                                   Reloj::time_point limite = sinLimite());

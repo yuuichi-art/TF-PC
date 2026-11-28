@@ -11,6 +11,7 @@ namespace {
 
 // Estado de la búsqueda: lo que comparten todas las llamadas recursivas.
 struct Busqueda {
+    const PlanificadorRecargas& planificador;
     const std::vector<std::vector<double>>& distancias;
     int base;
     const std::vector<int>& clientes;
@@ -19,8 +20,9 @@ struct Busqueda {
     std::vector<int> actual;       // Ruta parcial (claves de clientes)
     ResultadoExacto mejor;
 
-    Busqueda(const std::vector<std::vector<double>>& d, int b, const std::vector<int>& c)
-        : distancias(d), base(b), clientes(c), visitado(c.size(), 0) {
+    Busqueda(const PlanificadorRecargas& p, const std::vector<int>& c)
+        : planificador(p), distancias(p.mision().distancias()), base(p.mision().claveBase()),
+          clientes(c), visitado(c.size(), 0) {
         mejor.costo = INF;
     }
 
@@ -46,34 +48,37 @@ struct Busqueda {
         return candidatos;
     }
 
-    void ramificar(int posicion, double costo) {
+    // estado: el dron después de visitar los clientes de `actual`, con sus recargas.
+    void ramificar(const EstadoVuelo& estado) {
         ++mejor.nodosExplorados;
 
-        // Hoja: todos los clientes visitados, solo falta volver a la base.
+        // Hoja: todos los clientes visitados, solo falta volver a la base (quizás recargando).
         if (actual.size() == clientes.size()) {
-            double total = costo + distancias[posicion][base];
-            if (total < mejor.costo) {
-                mejor.costo = total;
+            EstadoVuelo final = estado;
+            if (planificador.avanzar(final, base) && final.costo < mejor.costo) {
+                mejor.costo = final.costo;
                 mejor.orden = actual;
             }
             return;
         }
 
         // Poda: ni en el mejor caso esta rama mejora la ruta conocida.
-        if (costo + cotaInferior(posicion) >= mejor.costo) {
+        if (estado.costo + cotaInferior(estado.posicion) >= mejor.costo) {
             ++mejor.nodosPodados;
             return;
         }
 
-        for (int i : candidatosDesde(posicion)) {
-            double costoSiguiente = costo + distancias[posicion][clientes[i]];
-            if (costoSiguiente >= mejor.costo) {    // Solo llegar a ese cliente ya iguala la mejor ruta
+        for (int i : candidatosDesde(estado.posicion)) {
+            EstadoVuelo siguiente = estado;
+            // Con clientes atendibles siempre se llega; si no, la rama no tiene ruta.
+            if (!planificador.avanzar(siguiente, clientes[i])) continue;
+            if (siguiente.costo >= mejor.costo) {    // Solo llegar a ese cliente ya iguala la mejor ruta
                 ++mejor.nodosPodados;
                 continue;
             }
             visitado[i] = 1;
             actual.push_back(clientes[i]);
-            ramificar(clientes[i], costoSiguiente);
+            ramificar(siguiente);
             actual.pop_back();
             visitado[i] = 0;
         }
@@ -82,14 +87,16 @@ struct Busqueda {
 
 } // namespace
 
-ResultadoExacto SolverExacto::resolver(const std::vector<std::vector<double>>& distancias, int base,
-                                       const std::vector<int>& clientes) {
+ResultadoExacto SolverExacto::resolver(const PlanificadorRecargas& planificador, const std::vector<int>& clientes) {
     if (static_cast<int>(clientes.size()) > MAX_CLIENTES) {
         throw std::invalid_argument("el solver exacto admite hasta " + std::to_string(MAX_CLIENTES) +
                                     " clientes y se pidieron " + std::to_string(clientes.size()));
     }
-    Busqueda busqueda(distancias, base, clientes);
-    busqueda.ramificar(base, 0.0);
+    // Sin clientes el dron no despega: costo 0.
+    if (clientes.empty()) return ResultadoExacto{};
+
+    Busqueda busqueda(planificador, clientes);
+    busqueda.ramificar(planificador.estadoInicial());
     return busqueda.mejor;
 }
 

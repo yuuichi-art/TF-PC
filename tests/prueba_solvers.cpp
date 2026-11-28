@@ -3,6 +3,7 @@
 
 #include "../src/solvers/SolverExacto.hpp"
 #include "../src/solvers/SolverHeuristico.hpp"
+#include "../src/solvers/SolverMision.hpp"
 #include "../src/grafo/GrafoMision.hpp"
 #include "../src/grafo/ArbolMinimo.hpp"
 #include "../src/escenario/GeneradorDatasets.hpp"
@@ -22,7 +23,7 @@ using Matriz = std::vector<std::vector<double>>;
 
 const double TOLERANCIA = 1e-6;
 
-// Costo del ciclo base -> clientes en ese orden -> base.
+// Costo del ciclo base -> clientes en ese orden -> base, sin recargas.
 double costoCicloAMano(const Matriz& distancias, int base, const std::vector<int>& orden) {
     double costo = 0.0;
     int posicion = base;
@@ -33,14 +34,36 @@ double costoCicloAMano(const Matriz& distancias, int base, const std::vector<int
     return costo + distancias[posicion][base];
 }
 
-// Fuerza bruta: prueba todos los órdenes. O(n! · n); solo para n pequeño.
-double fuerzaBruta(const Matriz& distancias, int base, std::vector<int> clientes) {
+// Costo real del orden: distancia volada con las recargas que inserta el planificador.
+double costoReal(const PlanificadorRecargas& planificador, const std::vector<int>& orden) {
+    PlanRecargas plan = planificador.planificar(orden);
+    assert(plan.factible);
+    return plan.costo;
+}
+
+// Fuerza bruta: prueba todos los órdenes y devuelve el menor costo real. O(n! · n); solo para n pequeño.
+double fuerzaBruta(const PlanificadorRecargas& planificador, std::vector<int> clientes) {
     std::sort(clientes.begin(), clientes.end());
     double mejor = INF;
     do {
-        mejor = std::min(mejor, costoCicloAMano(distancias, base, clientes));
+        mejor = std::min(mejor, costoReal(planificador, clientes));
     } while (std::next_permutation(clientes.begin(), clientes.end()));
     return mejor;
+}
+
+// Menor costo del ciclo sin recargas, por fuerza bruta: el óptimo del orden "geométrico".
+std::vector<int> mejorOrdenSinRecargas(const Matriz& distancias, int base, std::vector<int> clientes) {
+    std::sort(clientes.begin(), clientes.end());
+    std::vector<int> mejorOrden = clientes;
+    double mejor = INF;
+    do {
+        double costo = costoCicloAMano(distancias, base, clientes);
+        if (costo < mejor) {
+            mejor = costo;
+            mejorOrden = clientes;
+        }
+    } while (std::next_permutation(clientes.begin(), clientes.end()));
+    return mejorOrden;
 }
 
 bool esPermutacionDe(std::vector<int> orden, std::vector<int> clientes) {
@@ -57,28 +80,56 @@ Matriz matrizEuclidiana(const std::vector<Punto>& puntos) {
     return distancias;
 }
 
-// El exacto devuelve una permutación de los clientes, su costo es el informado y coincide
-// con el de la fuerza bruta.
-ResultadoExacto verificarOptimo(const Matriz& distancias, int base, const std::vector<int>& clientes) {
-    ResultadoExacto resultado = SolverExacto::resolver(distancias, base, clientes);
+std::vector<Punto> puntosAleatorios(int clientes, int maximo, std::mt19937& rng) {
+    std::uniform_int_distribution<int> coordenada(0, maximo);
+    std::vector<Punto> puntos;
+    for (int i = 0; i <= clientes; ++i) puntos.emplace_back(coordenada(rng), coordenada(rng));
+    return puntos;
+}
+
+// Escenario sin obstáculos, sin estaciones y con batería de sobra: el primer punto es la base y
+// el resto son clientes. El costo con recargas es el del ciclo, así que el exacto resuelve el
+// problema del viajante clásico. Las claves de los clientes son 1..N, como en la matriz euclidiana.
+Escenario escenarioLibre(const std::vector<Punto>& puntos) {
+    Escenario s;
+    s.nombre = "libre";
+    s.bateria = 1e9;
+    s.base = puntos[0];
+    s.clientes.assign(puntos.begin() + 1, puntos.end());
+    return s;
+}
+
+// Escenario generado con su batería (autonomía mínima × 1,2): hacen falta recargas.
+Escenario generadoConBateria(Categoria categoria, uint64_t semilla) {
+    return GeneradorDatasets::generar(categoria, semilla);
+}
+
+// El exacto devuelve una permutación de los clientes, su costo es el costo real de ese orden y
+// coincide con el de la fuerza bruta.
+ResultadoExacto verificarOptimo(const PlanificadorRecargas& planificador, const std::vector<int>& clientes) {
+    ResultadoExacto resultado = SolverExacto::resolver(planificador, clientes);
     assert(esPermutacionDe(resultado.orden, clientes));
-    assert(std::abs(costoCicloAMano(distancias, base, resultado.orden) - resultado.costo) < TOLERANCIA);
-    assert(std::abs(resultado.costo - fuerzaBruta(distancias, base, clientes)) < TOLERANCIA);
+    assert(std::abs(costoReal(planificador, resultado.orden) - resultado.costo) < TOLERANCIA);
+    assert(std::abs(resultado.costo - fuerzaBruta(planificador, clientes)) < TOLERANCIA);
     return resultado;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Solver exacto
+// ---------------------------------------------------------------------------------------------
 
 void probarEjemplosAMano() {
     std::cout << "[PRUEBA] 1. Casos calculados a mano..." << std::endl;
 
     // Cuadrado de lado 10 con la base en una esquina: el óptimo es el perímetro, 40.
-    Matriz cuadrado = matrizEuclidiana({Punto(0, 0), Punto(10, 0), Punto(10, 10), Punto(0, 10)});
-    assert(std::abs(verificarOptimo(cuadrado, 0, {1, 2, 3}).costo - 40.0) < TOLERANCIA);
+    SolverMision cuadrado(escenarioLibre({Punto(0, 0), Punto(10, 0), Punto(10, 10), Punto(0, 10)}));
+    assert(std::abs(verificarOptimo(cuadrado.planificador(), {1, 2, 3}).costo - 40.0) < TOLERANCIA);
 
     // Puntos en una recta: base en 0 y clientes en 1, -2 y 4. El vecino más cercano haría
     // 0 -> 1 -> -2 -> 4 -> 0 = 14; el óptimo es 12 (por ejemplo 0 -> 1 -> 4 -> -2 -> 0).
-    Matriz linea = matrizEuclidiana({Punto(0, 0), Punto(1, 0), Punto(-2, 0), Punto(4, 0)});
-    assert(std::abs(costoCicloAMano(linea, 0, {1, 2, 3}) - 14.0) < TOLERANCIA);
-    assert(std::abs(verificarOptimo(linea, 0, {1, 2, 3}).costo - 12.0) < TOLERANCIA);
+    SolverMision linea(escenarioLibre({Punto(0, 0), Punto(1, 0), Punto(-2, 0), Punto(4, 0)}));
+    assert(std::abs(costoCicloAMano(linea.mision().distancias(), 0, {1, 2, 3}) - 14.0) < TOLERANCIA);
+    assert(std::abs(verificarOptimo(linea.planificador(), {1, 2, 3}).costo - 12.0) < TOLERANCIA);
 
     std::cout << "  -> OK\n" << std::endl;
 }
@@ -86,17 +137,17 @@ void probarEjemplosAMano() {
 void probarCasosBorde() {
     std::cout << "[PRUEBA] 2. Casos borde: sin clientes, un cliente y demasiados clientes..." << std::endl;
 
-    Matriz distancias = matrizEuclidiana({Punto(0, 0), Punto(3, 4)});
-    ResultadoExacto vacio = SolverExacto::resolver(distancias, 0, {});
+    SolverMision solver(escenarioLibre({Punto(0, 0), Punto(3, 4)}));
+    ResultadoExacto vacio = SolverExacto::resolver(solver.planificador(), {});
     assert(vacio.orden.empty() && vacio.costo == 0.0);
 
-    ResultadoExacto unico = SolverExacto::resolver(distancias, 0, {1});
+    ResultadoExacto unico = SolverExacto::resolver(solver.planificador(), {1});
     assert(unico.orden == std::vector<int>{1} && std::abs(unico.costo - 10.0) < TOLERANCIA);
 
     std::vector<int> demasiados(SolverExacto::MAX_CLIENTES + 1, 1);
     bool rechazado = false;
     try {
-        SolverExacto::resolver(distancias, 0, demasiados);
+        SolverExacto::resolver(solver.planificador(), demasiados);
     } catch (const std::invalid_argument&) {
         rechazado = true;
     }
@@ -106,47 +157,52 @@ void probarCasosBorde() {
 }
 
 void probarAleatoriasContraFuerzaBruta() {
-    std::cout << "[PRUEBA] 3. Instancias aleatorias de 1 a 8 clientes contra fuerza bruta..." << std::endl;
+    std::cout << "[PRUEBA] 3. Instancias aleatorias sin restricciones, de 1 a 8 clientes, contra fuerza bruta..."
+              << std::endl;
 
     std::mt19937 rng(2026);
-    std::uniform_int_distribution<int> coordenada(0, 100);
     for (int n = 1; n <= 8; ++n) {
         for (int instancia = 0; instancia < 10; ++instancia) {
-            std::vector<Punto> puntos;
-            for (int i = 0; i <= n; ++i) puntos.emplace_back(coordenada(rng), coordenada(rng));
-            std::vector<int> clientes;
-            for (int i = 1; i <= n; ++i) clientes.push_back(i);
-            verificarOptimo(matrizEuclidiana(puntos), 0, clientes);
+            SolverMision solver(escenarioLibre(puntosAleatorios(n, 100, rng)));
+            verificarOptimo(solver.planificador(), solver.clientesAtendibles());
         }
     }
 
     std::cout << "  -> OK\n" << std::endl;
 }
 
-void probarEscenariosConObstaculos(const std::string& carpetaAdversarial) {
-    std::cout << "[PRUEBA] 4. Escenarios con obstaculos (generados y adversariales) contra fuerza bruta..."
-              << std::endl;
+void probarEscenariosConRecargas(const std::string& carpetaAdversarial) {
+    std::cout << "[PRUEBA] 4. Escenarios con obstaculos y recargas contra fuerza bruta;"
+              << " el exacto nunca pierde contra el mejor orden sin recargas..." << std::endl;
 
     std::vector<Escenario> escenarios;
     for (uint64_t semilla = 1; semilla <= 15; ++semilla) {
-        escenarios.push_back(GeneradorDatasets::generarGeometria(
-            GeneradorDatasets::rangosDe(Categoria::SMALL), Categoria::SMALL, semilla));
+        escenarios.push_back(generadoConBateria(Categoria::SMALL, semilla));
     }
-    for (const char* nombre : {"adv_collinear", "adv_enclosed", "adv_corridor", "adv_concave_trap"}) {
+    for (const char* nombre : {"adv_collinear", "adv_enclosed", "adv_corridor", "adv_concave_trap",
+                               "adv_unreachable_battery"}) {
         escenarios.push_back(ArchivoEscenario::cargar(carpetaAdversarial + "/" + nombre + ".txt"));
     }
 
+    int mejorados = 0;
     for (const Escenario& s : escenarios) {
-        GrafoMision mision(s);
-        std::vector<int> inalcanzable = mision.clientesInalcanzables();
-        std::vector<int> clientes;
-        for (int c = 0; c < mision.numClientes() && clientes.size() < 8; ++c) {
-            if (std::find(inalcanzable.begin(), inalcanzable.end(), c) == inalcanzable.end()) {
-                clientes.push_back(mision.claveCliente(c));
-            }
-        }
-        verificarOptimo(mision.distancias(), mision.claveBase(), clientes);
+        SolverMision solver(s);
+        std::vector<int> clientes = solver.clientesAtendibles();
+        if (clientes.size() > 8) clientes.resize(8);   // La fuerza bruta con 9 o más tarda demasiado
+
+        ResultadoExacto exacto = verificarOptimo(solver.planificador(), clientes);
+
+        // Antes el exacto optimizaba el ciclo sin recargas. Ese orden nunca puede ganarle al
+        // exacto actual, y en escenarios con recargas suele perder.
+        const Matriz& distancias = solver.mision().distancias();
+        std::vector<int> ordenGeometrico = mejorOrdenSinRecargas(distancias, solver.mision().claveBase(), clientes);
+        double costoGeometrico = costoReal(solver.planificador(), ordenGeometrico);
+        assert(exacto.costo <= costoGeometrico + TOLERANCIA);
+        if (exacto.costo < costoGeometrico - TOLERANCIA) ++mejorados;
     }
+    std::cout << "  El orden optimo sin recargas daba una ruta mas larga en " << mejorados << " de "
+              << escenarios.size() << " escenarios" << std::endl;
+    assert(mejorados > 0);
 
     std::cout << "  -> OK\n" << std::endl;
 }
@@ -156,14 +212,22 @@ void probarPoda() {
 
     // Con 10 clientes hay 10! = 3 628 800 órdenes completos; el árbol entero tiene aún más nodos.
     std::mt19937 rng(7);
-    std::uniform_int_distribution<int> coordenada(0, 1000);
     for (int instancia = 0; instancia < 5; ++instancia) {
-        std::vector<Punto> puntos;
-        for (int i = 0; i <= 10; ++i) puntos.emplace_back(coordenada(rng), coordenada(rng));
-        std::vector<int> clientes;
-        for (int i = 1; i <= 10; ++i) clientes.push_back(i);
-        ResultadoExacto resultado = SolverExacto::resolver(matrizEuclidiana(puntos), 0, clientes);
-        std::cout << "  10 clientes: " << resultado.nodosExplorados << " nodos visitados, "
+        SolverMision solver(escenarioLibre(puntosAleatorios(10, 1000, rng)));
+        ResultadoExacto resultado = SolverExacto::resolver(solver.planificador(), solver.clientesAtendibles());
+        std::cout << "  10 clientes sin recargas: " << resultado.nodosExplorados << " nodos visitados, "
+                  << resultado.nodosPodados << " podas" << std::endl;
+        assert(resultado.nodosExplorados < 3628800 / 10);
+    }
+
+    // Con recargas la cota es más floja (no las ve), pero la poda sigue siendo eficaz.
+    RangosCategoria diezClientes = GeneradorDatasets::rangosPeorCaso(Categoria::SMALL);
+    for (uint64_t semilla = 1; semilla <= 5; ++semilla) {
+        Escenario s = GeneradorDatasets::generarGeometria(diezClientes, Categoria::SMALL, semilla);
+        s.bateria = GeneradorDatasets::bateriaPara(s);
+        SolverMision solver(s);
+        ResultadoExacto resultado = SolverExacto::resolver(solver.planificador(), solver.clientesAtendibles());
+        std::cout << "  10 clientes con recargas: " << resultado.nodosExplorados << " nodos visitados, "
                   << resultado.nodosPodados << " podas" << std::endl;
         assert(resultado.nodosExplorados < 3628800 / 10);
     }
@@ -182,10 +246,7 @@ struct Instancia {
 };
 
 Instancia instanciaAleatoria(int n, std::mt19937& rng) {
-    std::uniform_int_distribution<int> coordenada(0, 1000);
-    std::vector<Punto> puntos;
-    for (int i = 0; i <= n; ++i) puntos.emplace_back(coordenada(rng), coordenada(rng));
-    Instancia instancia{matrizEuclidiana(puntos), 0, {}};
+    Instancia instancia{matrizEuclidiana(puntosAleatorios(n, 1000, rng)), 0, {}};
     for (int i = 1; i <= n; ++i) instancia.clientes.push_back(i);
     return instancia;
 }
@@ -227,9 +288,10 @@ void probarHeuristicasAMano() {
     assert(std::abs(SolverHeuristico::costoCiclo(linea, 0, voraz) - 12.0) < TOLERANCIA);
 
     // Sin clientes, todas devuelven una ruta vacía.
+    SolverMision solver(escenarioLibre({Punto(0, 0), Punto(1, 0), Punto(-2, 0), Punto(4, 0)}));
     assert(SolverHeuristico::vecinoMasCercano(linea, 0, {}).empty());
     assert(SolverHeuristico::dosAproximacion(linea, 0, {}).empty());
-    assert(SolverHeuristico::busquedaLocalIterada(linea, 0, {}, 1).orden.empty());
+    assert(SolverHeuristico::busquedaLocalIterada(solver.planificador(), {}, 1).orden.empty());
 
     std::cout << "  -> OK\n" << std::endl;
 }
@@ -255,10 +317,6 @@ void probarHeuristicasDanOrdenesValidos() {
             assert(SolverHeuristico::costoCiclo(caso.distancias, caso.base, inicio) <= antes + TOLERANCIA);
             assert(esOptimoLocal2Opt(caso.distancias, caso.base, inicio));
         }
-
-        SolverHeuristico::ResultadoBusquedaIterada busqueda =
-            SolverHeuristico::busquedaLocalIterada(caso.distancias, caso.base, voraz, 7, 30);
-        assert(esPermutacionDe(busqueda.orden, caso.clientes) && !busqueda.cortadaPorTiempo);
     }
 
     std::cout << "  -> OK\n" << std::endl;
@@ -267,13 +325,15 @@ void probarHeuristicasDanOrdenesValidos() {
 void probarGarantiaAproximacion() {
     std::cout << "[PRUEBA] 8. La 2-aproximacion cumple costo <= 2 x arbol minimo <= 2 x optimo..." << std::endl;
 
+    // Sin restricciones, el exacto da el óptimo del ciclo, que es contra el que vale la garantía.
     std::mt19937 rng(9);
     for (int n = 1; n <= 9; ++n) {
         for (int instancia = 0; instancia < 5; ++instancia) {
-            Instancia caso = instanciaAleatoria(n, rng);
-            std::vector<int> orden = SolverHeuristico::dosAproximacion(caso.distancias, caso.base, caso.clientes);
-            double aprox = SolverHeuristico::costoCiclo(caso.distancias, caso.base, orden);
-            double optimo = SolverExacto::resolver(caso.distancias, caso.base, caso.clientes).costo;
+            SolverMision solver(escenarioLibre(puntosAleatorios(n, 1000, rng)));
+            const Matriz& distancias = solver.mision().distancias();
+            std::vector<int> orden = SolverHeuristico::dosAproximacion(distancias, 0, solver.clientesAtendibles());
+            double aprox = SolverHeuristico::costoCiclo(distancias, 0, orden);
+            double optimo = SolverExacto::resolver(solver.planificador(), solver.clientesAtendibles()).costo;
             assert(aprox <= 2.0 * optimo + TOLERANCIA);
         }
     }
@@ -292,46 +352,64 @@ void probarGarantiaAproximacion() {
     std::cout << "  -> OK\n" << std::endl;
 }
 
-void probarBusquedaLocalIterada() {
-    std::cout << "[PRUEBA] 9. Busqueda local iterada: mejora, es reproducible y respeta el tiempo..." << std::endl;
+void probarBusquedaLocalIterada(const std::string& carpetaAdversarial) {
+    std::cout << "[PRUEBA] 9. Busqueda local iterada: mejora el costo real, es reproducible y respeta el tiempo..."
+              << std::endl;
 
-    // Nunca peor que el 2-opt de su ruta inicial, y la misma semilla da la misma ruta.
+    // Con recargas: nunca peor que el 2-opt de su ruta inicial, devuelve una permutación y la
+    // misma semilla da la misma ruta.
     for (uint64_t semilla = 1; semilla <= 3; ++semilla) {
-        Instancia caso = instanciaDeEscenario(Categoria::MEDIUM, semilla);
-        std::vector<int> inicio = SolverHeuristico::vecinoMasCercano(caso.distancias, caso.base, caso.clientes);
+        SolverMision solver(generadoConBateria(Categoria::MEDIUM, semilla));
+        const PlanificadorRecargas& planificador = solver.planificador();
+        const Matriz& distancias = solver.mision().distancias();
+        const std::vector<int>& clientes = solver.clientesAtendibles();
+        std::vector<int> inicio = SolverHeuristico::vecinoMasCercano(distancias, 0, clientes);
         std::vector<int> optimoLocal = inicio;
-        SolverHeuristico::aplicar2Opt(caso.distancias, caso.base, optimoLocal);
+        SolverHeuristico::aplicar2Opt(distancias, 0, optimoLocal);
 
         SolverHeuristico::ResultadoBusquedaIterada primera =
-            SolverHeuristico::busquedaLocalIterada(caso.distancias, caso.base, inicio, semilla);
+            SolverHeuristico::busquedaLocalIterada(planificador, inicio, semilla);
         SolverHeuristico::ResultadoBusquedaIterada segunda =
-            SolverHeuristico::busquedaLocalIterada(caso.distancias, caso.base, inicio, semilla);
+            SolverHeuristico::busquedaLocalIterada(planificador, inicio, semilla);
+        assert(esPermutacionDe(primera.orden, clientes) && !primera.cortadaPorTiempo);
         assert(primera.orden == segunda.orden);
         assert(primera.iteraciones == SolverHeuristico::ITERACIONES_POR_DEFECTO);
-        assert(SolverHeuristico::costoCiclo(caso.distancias, caso.base, primera.orden) <=
-               SolverHeuristico::costoCiclo(caso.distancias, caso.base, optimoLocal) + TOLERANCIA);
+        assert(costoReal(planificador, primera.orden) <= costoReal(planificador, optimoLocal) + TOLERANCIA);
     }
 
-    // En instancias Small llega al óptimo del branch and bound.
+    // En Small, ninguna heurística le gana al exacto: todas se evalúan con el mismo planificador.
+    int iguales = 0;
     for (uint64_t semilla = 1; semilla <= 10; ++semilla) {
-        Instancia caso = instanciaDeEscenario(Categoria::SMALL, semilla);
-        std::vector<int> inicio = SolverHeuristico::vecinoMasCercano(caso.distancias, caso.base, caso.clientes);
-        std::vector<int> orden =
-            SolverHeuristico::busquedaLocalIterada(caso.distancias, caso.base, inicio, semilla).orden;
-        double busqueda = SolverHeuristico::costoCiclo(caso.distancias, caso.base, orden);
-        double optimo = SolverExacto::resolver(caso.distancias, caso.base, caso.clientes).costo;
-        assert(busqueda <= optimo + TOLERANCIA);
+        SolverMision solver(generadoConBateria(Categoria::SMALL, semilla));
+        double optimo = solver.resolver(Algoritmo::BRANCH_AND_BOUND).costo;
+        for (Algoritmo algoritmo : todosLosAlgoritmos()) {
+            assert(optimo <= solver.resolver(algoritmo).costo + TOLERANCIA);
+        }
+        if (solver.resolver(Algoritmo::BUSQUEDA_LOCAL_ITERADA).costo <= optimo + TOLERANCIA) ++iguales;
+    }
+    std::cout << "  La busqueda local iterada llego al optimo en " << iguales << " de 10 escenarios Small" << std::endl;
+
+    // Con menos de 4 clientes prueba todos los órdenes, así que da el óptimo del exacto. Regresión:
+    // small_5 y adv_unreachable_battery (3 atendibles) quedaban un 13 % y un 17 % sobre el exacto.
+    std::vector<Escenario> chicos = {generadoConBateria(Categoria::SMALL, 5),
+                                     ArchivoEscenario::cargar(carpetaAdversarial + "/adv_unreachable_battery.txt")};
+    for (const Escenario& escenario : chicos) {
+        SolverMision solver(escenario);
+        assert(solver.clientesAtendibles().size() == 3);
+        double optimo = solver.resolver(Algoritmo::BRANCH_AND_BOUND).costo;
+        assert(std::abs(solver.resolver(Algoritmo::BUSQUEDA_LOCAL_ITERADA).costo - optimo) < TOLERANCIA);
     }
 
     // Con un límite de 30 ms y muchas iteraciones pedidas, se detiene a tiempo.
-    Instancia grande = instanciaDeEscenario(Categoria::LARGE, 2);
-    std::vector<int> inicio = SolverHeuristico::vecinoMasCercano(grande.distancias, grande.base, grande.clientes);
+    SolverMision grande(generadoConBateria(Categoria::LARGE, 2));
+    const std::vector<int>& clientes = grande.clientesAtendibles();
+    std::vector<int> inicio = SolverHeuristico::vecinoMasCercano(grande.mision().distancias(), 0, clientes);
     auto comienzo = SolverHeuristico::Reloj::now();
     SolverHeuristico::ResultadoBusquedaIterada limitada = SolverHeuristico::busquedaLocalIterada(
-        grande.distancias, grande.base, inicio, 1, 1000000, comienzo + std::chrono::milliseconds(30));
+        grande.planificador(), inicio, 1, 1000000, comienzo + std::chrono::milliseconds(30));
     double transcurridoMs =
         std::chrono::duration<double, std::milli>(SolverHeuristico::Reloj::now() - comienzo).count();
-    assert(limitada.cortadaPorTiempo && esPermutacionDe(limitada.orden, grande.clientes));
+    assert(limitada.cortadaPorTiempo && esPermutacionDe(limitada.orden, clientes));
     assert(transcurridoMs < 30.0 + 200.0);   // Margen para la última pasada de 2-opt y el sistema
 
     std::cout << "  -> OK\n" << std::endl;
@@ -351,12 +429,12 @@ int main(int argc, char* argv[]) {
     probarEjemplosAMano();
     probarCasosBorde();
     probarAleatoriasContraFuerzaBruta();
-    probarEscenariosConObstaculos(carpetaAdversarial);
+    probarEscenariosConRecargas(carpetaAdversarial);
     probarPoda();
     probarHeuristicasAMano();
     probarHeuristicasDanOrdenesValidos();
     probarGarantiaAproximacion();
-    probarBusquedaLocalIterada();
+    probarBusquedaLocalIterada(carpetaAdversarial);
 
     std::cout << "=========================================================" << std::endl;
     std::cout << "   TODAS LAS PRUEBAS DE LOS SOLVERS PASARON              " << std::endl;
