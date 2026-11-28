@@ -32,7 +32,7 @@ std::vector<Poligono> generarObstaculos(std::mt19937_64& rng, int cantidad, int 
     double anchoCelda = ancho / lado;
     double altoCelda = alto / lado;
 
-    // Orden aleatorio de las celdas (Fisher-Yates).
+    // Numerar las celdas desde 0 con iota y luego barajarlas con Fisher-Yates.
     std::vector<int> celdas(lado * lado);
     std::iota(celdas.begin(), celdas.end(), 0);
     for (int i = static_cast<int>(celdas.size()) - 1; i > 0; --i) {

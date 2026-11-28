@@ -142,8 +142,8 @@ bool segmentoCruzaInterior(const Segmento& segmento, const Poligono& poligono) {
         return estaEstrictamenteDentro(segmento.puntoMedio(), poligono);
     }
 
-    // Caso general: el segmento pasa por vértices. Recolectamos las proyecciones t en [0, 1]
-    // de esos vértices y revisamos el punto medio de cada sub-intervalo.
+    // t indica cuánto se ha avanzado por el segmento: 0 es el extremo a y 1 es el extremo b.
+    // Los vértices que toca el segmento marcan las posiciones donde se divide para revisar el interior.
     std::vector<double> muestrasT = {0.0, 1.0};
 
     Punto direccion = segmento.b - segmento.a;
@@ -166,7 +166,8 @@ bool segmentoCruzaInterior(const Segmento& segmento, const Poligono& poligono) {
         return std::abs(a - b) < EPS;
     }), muestrasT.end());
 
-    // Evaluamos el punto medio de cada sub-intervalo libre
+    // Entre dos contactos consecutivos, el tramo no puede entrar al interior ni salir de él
+    // sin otro cruce del borde. Basta revisar un punto medio de cada parte.
     for (size_t i = 0; i + 1 < muestrasT.size(); ++i) {
         double tMedio = (muestrasT[i] + muestrasT[i + 1]) * 0.5;
         Punto puntoPrueba = segmento.a + direccion * tMedio;

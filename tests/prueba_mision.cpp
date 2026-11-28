@@ -26,7 +26,7 @@ const double TOLERANCIA = 1e-6;
 
 bool esEtiquetaRecarga(const std::string& etiqueta) { return etiqueta[0] == 'D' || etiqueta[0] == 'S'; }
 
-// Verificación independiente del solver, solo con la ruta y el escenario: lo mismo que hará el juez.
+// Verificación independiente del solver, solo con la ruta y el escenario, con las mismas reglas que el juez.
 void verificarRutaValida(const Escenario& s, const Ruta& ruta, size_t clientesEsperados) {
     assert(ruta.factible);
     assert(!ruta.trayectoria.empty() && ruta.trayectoria.front().etiqueta == "D0" &&
@@ -123,7 +123,7 @@ void probarTodosDanRutasValidas(const std::string& carpeta) {
 
     std::vector<Escenario> escenarios;
     for (const char* nombre : {"adv_collinear", "adv_enclosed", "adv_corridor", "adv_concave_trap",
-                               "adv_unreachable_battery"}) {
+                               "adv_unreachable_battery", "adv_critical_station"}) {
         escenarios.push_back(ArchivoEscenario::cargar(carpeta + "/" + nombre + ".txt"));
     }
     for (uint64_t semilla = 1; semilla <= 2; ++semilla) {

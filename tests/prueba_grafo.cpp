@@ -26,7 +26,7 @@ std::vector<Escenario> escenariosDeMuestra(const std::string& carpetaAdversarial
         escenarios.push_back(GeneradorDatasets::generar(Categoria::MEDIUM, semilla));
     }
     for (const char* nombre : {"adv_collinear", "adv_enclosed", "adv_corridor", "adv_concave_trap",
-                               "adv_unreachable_battery"}) {
+                               "adv_unreachable_battery", "adv_critical_station"}) {
         escenarios.push_back(ArchivoEscenario::cargar(carpetaAdversarial + "/" + nombre + ".txt"));
     }
     return escenarios;

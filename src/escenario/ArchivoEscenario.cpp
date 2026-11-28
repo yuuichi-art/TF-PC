@@ -131,6 +131,8 @@ private:
 
     static bool interpretarReal(const std::string& texto, double& valor) {
         try {
+            // stod indica cuántos caracteres consumió. Exigir la palabra completa evita
+            // aceptar entradas como "12abc" como si fueran 12.
             size_t usados = 0;
             valor = std::stod(texto, &usados);
             return usados == texto.size() && std::isfinite(valor);

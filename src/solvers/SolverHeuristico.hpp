@@ -10,7 +10,7 @@ namespace geodrone {
 class PlanificadorRecargas;
 
 /**
- * @brief Heurísticas para Medium, Large y Extreme (RF08), sobre el orden de visita.
+ * @brief Heurísticas para Medium, Large y Extreme, sobre el orden de visita.
  *
  * Devuelven las claves de los clientes en orden de visita, sin la base; las recargas se
  * insertan después (docs/decisiones.md §3). Todas suponen que los clientes son alcanzables.

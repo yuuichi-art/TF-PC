@@ -20,16 +20,20 @@ El sistema resuelve el ruteo sin colisiones sorteando polígonos de exclusión $
 
 ---
 
-## 2. Estado actual
+## 2. Funcionalidades
 
-| Estado | Módulos |
-| --- | --- |
-| Implementado y probado | Geometría (orientación, intersección de segmentos, punto en polígono, validación de trayectorias), envolvente convexa, lectura y escritura de escenarios en TXT con validación del área operativa, casos adversariales hechos a mano, generador de datasets por semilla, grafo de misión (grafo de visibilidad con filtro por caja envolvente, matriz de distancias con Dijkstra, caminos reales y DFS de conectividad), red de recarga (Prim, puntos de articulación con Tarjan, búsqueda binaria de la autonomía mínima), inserción de recargas, solver exacto (branch and bound con cota de árbol de expansión mínima) y heurísticas (vecino más cercano, 2-aproximación, 2-opt y búsqueda local iterada), resolución completa con exclusiones y trayectoria real, juez y benchmark (verificación independiente de los solvers, veredictos OK/WA/TLE/MLE con memoria dinámica por algoritmo, gap, ranking), exportación de rutas en TXT y de resultados, ranking y escenarios en CSV, dibujo de rutas en SVG y menú interactivo |
-| Pendiente | Nada. Los 15 requerimientos funcionales están implementados (tabla de `docs/decisiones.md` §3); de RF01 quedan fuera de alcance las prioridades de los clientes (§8) |
+- **Geometría:** orientación, intersección de segmentos, punto en polígono, validación de trayectorias y envolvente convexa.
+- **Escenarios:** lectura y escritura en TXT con validación del área operativa, generador reproducible por semilla y casos adversariales hechos a mano.
+- **Grafo de misión:** grafo de visibilidad con filtro por caja envolvente, matriz de distancias con Dijkstra, caminos reales y DFS de conectividad.
+- **Red de recarga:** red mínima de soporte (Prim), estaciones críticas (Tarjan), autonomía mínima (búsqueda binaria) e inserción de recargas en la ruta.
+- **Solvers:** exacto (branch and bound con cota de árbol de expansión mínima) y heurísticas (vecino más cercano, 2-aproximación, 2-opt y búsqueda local iterada), con exclusión de clientes inalcanzables y trayectoria real.
+- **Juez y benchmark:** verificación independiente de los solvers, veredictos OK/WA/TLE/MLE con tiempo y memoria dinámica por algoritmo, gap y ranking.
+- **Exportación:** rutas en TXT y SVG; resultados, ranking y escenarios en CSV.
+- **Menú interactivo** de consola.
 
-Las decisiones de diseño y el alcance están en [`docs/decisiones.md`](docs/decisiones.md).
+El diseño de cada componente, los formatos de archivo y lo que queda fuera del alcance están en [`docs/decisiones.md`](docs/decisiones.md).
 
-**Resultados del benchmark final** ([`docs/resultados/`](docs/resultados/README.md)): 26 escenarios y 140 ejecuciones, todas OK y reproducibles. Incluye el peor caso Extreme (1000 clientes), que se resuelve en unos 4 s de 5 (3,98–4,15 s según la corrida) con 24 MB de memoria dinámica. En Small el exacto es el óptimo de referencia; en Medium, Large y Extreme la búsqueda local iterada queda primera.
+**Resultados del benchmark** ([`docs/resultados/`](docs/resultados/README.md)): 27 escenarios y 146 ejecuciones, todas OK y reproducibles. Incluye el peor caso Extreme (1000 clientes), que se resuelve en unos 4 s de 5 (3,98–4,15 s según la corrida) con 24 MB de memoria dinámica. En Small el exacto es el óptimo de referencia; en Medium, Large y Extreme la búsqueda local iterada queda primera.
 
 ---
 
@@ -41,9 +45,9 @@ TF-PC/
 ├── .gitignore                        # Exclusiones de build, binarios y editores
 ├── README.md                         # Documentación técnica del sistema
 ├── docs/
-│   ├── decisiones.md                 # Decisiones de diseño, alcance y pendientes
+│   ├── decisiones.md                 # Decisiones de diseño, formatos y alcance
 │   ├── glosario.md                   # Nombres anteriores (en inglés) y actuales del código
-│   └── resultados/                   # Benchmark final: CSV, ranking, rutas de ejemplo y hallazgos
+│   └── resultados/                   # Resultados del benchmark: CSV, rutas de ejemplo y hallazgos
 ├── data/
 │   ├── adversarial/                  # Casos adversariales hechos a mano (ver su README)
 │   └── generated/                    # Escenarios del benchmark: semillas 1..5 por categoría y extreme_max
@@ -53,7 +57,7 @@ TF-PC/
 │   │   ├── Segmento.hpp              # Segmentos, longitud y punto medio
 │   │   ├── Poligono.hpp              # Polígonos de exclusión, aristas, área Shoelace
 │   │   ├── Geometria.hpp             # Declaraciones de CCW, intersección y Ray Casting
-│   │   ├── Geometria.cpp             # Implementación, incluida la validación de tramos (RF04)
+│   │   ├── Geometria.cpp             # Implementación, incluida la validación de tramos
 │   │   └── EnvolventeConvexa.hpp     # Envolvente convexa (monotone chain)
 │   ├── grafo/                        # Grafos y navegación
 │   │   ├── GrafoVisibilidad.hpp      # Construcción del grafo de visibilidad G = (V, E)
@@ -119,7 +123,7 @@ TF-PC/
    - **Extreme:** $201 \le N \le 1000$, $12 \le S \le 25$, $50 \le M \le 150$, $\sum |P_k| \le 1500$ | TL: 5.0s, ML: 512 MB.
 
    $N$ = clientes, $S$ = estaciones, $M$ = obstáculos, $\sum |P_k|$ = total de vértices de obstáculos.
-6. **Código en español:** identificadores en español sin tildes ni ñ, salvo los términos que la guía usa en inglés (*solver*, *dataset*, *benchmark*, *ranking*, *gap*, *branch and bound*, *2-opt*) y los nombres propios de algoritmos (Dijkstra, Prim, Tarjan). Los formatos de archivo no se traducen.
+6. **Código en español:** identificadores en español sin tildes ni ñ, salvo los términos técnicos habituales en inglés (*solver*, *dataset*, *benchmark*, *ranking*, *gap*, *branch and bound*, *2-opt*) y los nombres propios de algoritmos (Dijkstra, Prim, Tarjan). Los formatos de archivo no se traducen.
 
 ---
 
@@ -148,12 +152,12 @@ El programa se ejecuta desde la raíz del proyecto, porque las rutas por defecto
 
 | Opción | Qué hace |
 | --- | --- |
-| 1. Generar datasets | Crea las semillas 1..N de cada categoría y el peor caso `extreme_max` en `data/generated/`, con la batería calculada por búsqueda binaria. Con los valores por defecto reescribe los archivos versionados con el mismo contenido. |
-| 2. Resolver un escenario | Lee un escenario, deja elegir el algoritmo, muestra costo, recargas, excluidos, tiempo y memoria dinámica, y exporta la ruta en `output/` como TXT y como dibujo SVG, que se abre con cualquier navegador. |
+| 1. Generar escenarios | Crea las semillas 1..N de cada categoría y el peor caso `extreme_max` en `data/generated/`, con la batería calculada por búsqueda binaria. Con los valores por defecto reescribe los archivos versionados con el mismo contenido. |
+| 2. Resolver un escenario | Lee un escenario y deja elegir el algoritmo. Si la ruta es factible, muestra clientes atendidos, distancia volada, recargas y paradas. También informa exclusiones por motivo, tiempo y memoria dinámica. Al final indica dónde quedaron el mapa SVG para abrir en el navegador y la trayectoria TXT, ambos en `output/`. |
 | 3. Ejecutar juez y benchmark | Corre todos los algoritmos sobre los escenarios de una carpeta (y los adversariales), verifica cada ruta, da veredictos OK/WA/TLE/MLE, calcula el gap y muestra el ranking por categoría. Guarda `output/judge/results.csv`, `output/judge/ranking.csv`, `output/judge/escenarios.csv` (grafo y red de recarga de cada escenario) y las rutas. La memoria de cada ruta es la memoria dinámica pico de su caso. |
 | 4. Analizar red de recarga | Muestra estaciones alcanzables, estaciones críticas (puntos de articulación), red mínima de soporte y autonomía mínima. |
 
-Con MinGW el ejecutable se enlaza estático, así que funciona en otra PC con Windows sin instalar nada. Para entregarlo compilado, se copia `geodrone.exe` a la carpeta raíz del proyecto y se abre desde ahí (con doble clic o desde una consola), para que encuentre `data/`.
+Con MinGW el ejecutable se enlaza estático, así que funciona en otra PC con Windows sin instalar nada. Para usar el programa ya compilado, `geodrone.exe` se copia a la carpeta raíz del proyecto y se abre desde ahí (con doble clic o desde una consola), para que encuentre `data/`.
 
 Para depurar (por ejemplo en CLion o VS Code), compilar en Debug, que no optimiza:
 

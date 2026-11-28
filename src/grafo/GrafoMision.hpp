@@ -16,9 +16,11 @@ namespace geodrone {
  * Nodos clave (índice k): 0 = base, 1..S = estaciones, S+1..S+N = clientes. Se agregan al
  * grafo de visibilidad antes que los vértices de obstáculos, así que el nodo clave k es
  * también el nodo k del grafo.
+ * Ejemplo con dos estaciones: el primer cliente está en escenario.clientes[0], pero
+ * su clave en el grafo es 3 y su etiqueta en la ruta es "C1".
  *
- * Construcción, con V nodos, E aristas, K nodos clave y M aristas de obstáculos:
- * - Grafo de visibilidad: O(V^2 · M) en el peor caso.
+ * Construcción, con V nodos, E aristas y K nodos clave:
+ * - Grafo de visibilidad: O(V^2) pares. Ver construirAristas para el costo por par.
  * - Matriz: Dijkstra desde cada nodo clave, O(K · E log V) en tiempo.
  * - Conectividad: un DFS desde la base, O(V + E).
  * Espacio: O(V + E) del grafo, más O(K^2) de la matriz y O(K · V) de predecesores.

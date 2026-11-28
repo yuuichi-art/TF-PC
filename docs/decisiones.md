@@ -1,6 +1,6 @@
 # Decisiones de diseño — GeoDrone Challenge
 
-Registro de las decisiones acordadas por el grupo. Si una decisión cambia, se actualiza aquí.
+Decisiones de diseño del sistema y su justificación: el modelo de misión, la geometría, los algoritmos, el juez, los formatos de archivo, los límites de cada categoría y lo que queda fuera del alcance.
 
 ## 1. Modelo de misión
 
@@ -25,22 +25,22 @@ Registro de las decisiones acordadas por el grupo. Si una decisión cambia, se a
 
 ## 3. Algoritmos
 
-| Requerimiento | Algoritmo o implementación | Estado |
-| --- | --- | --- |
-| RF01 Escenarios | Lectura y escritura del TXT (§6), con validación del área y de la base (§2) | Implementado, sin prioridades (§8) |
-| RF02 Obstáculos | Polígonos simples, convexos o cóncavos; un muro es un polígono delgado | Implementado |
-| RF03, RF04 Geometría y validación | Producto cruz, intersección de segmentos, punto en polígono | Implementado |
-| RF05 Grafo de navegación | Grafo de visibilidad por pares, con filtro por caja envolvente | Implementado |
-| RF06 Caminos mínimos | Dijkstra desde cada nodo clave, sin expandir otros nodos clave | Implementado |
-| RF07 Exacto (Small) | Branch and bound sobre el costo con recargas, con cota de árbol de expansión mínima | Implementado |
-| RF08 Heurísticas | Vecino más cercano, 2-aproximación por árbol de expansión mínima, 2-opt, búsqueda local iterada | Implementado |
-| RF09 Autonomía | Los solvers deciden el orden; un paso común inserta las recargas y da el costo real (ver sección 4) | Implementado |
-| RF10 Búsqueda binaria | Menor autonomía con la que la red de recarga permite atender a todos los clientes (ver sección 4) | Implementado |
-| RF11 Análisis estructural | DFS: componentes conexas (clientes inalcanzables) y puntos de articulación (Tarjan) en la red de recarga | Implementado |
-| RF12 Red mínima | Prim entre la base y las estaciones; `escenarios.csv` compara su costo entre escenarios | Implementado |
-| RF13 Datasets | Generador con semilla, casos aleatorios y adversariales | Implementado |
-| RF14 Juez | Verificación de rutas, veredictos con tiempo y memoria dinámica, gap y ranking (§5) | Implementado |
-| RF15 Exportación | Rutas en TXT y SVG; resultados, ranking y escenarios en CSV (§6) | Implementado |
+| Componente | Técnica |
+| --- | --- |
+| Escenarios | Lectura y escritura del TXT (§6), con validación del área y de la base (§2) |
+| Obstáculos | Polígonos simples, convexos o cóncavos; un muro es un polígono delgado |
+| Geometría y validación de tramos | Producto cruz, intersección de segmentos, punto en polígono |
+| Grafo de navegación | Grafo de visibilidad por pares, con filtro por caja envolvente |
+| Caminos mínimos | Dijkstra desde cada nodo clave, sin expandir otros nodos clave |
+| Solver exacto (Small) | Branch and bound sobre el costo con recargas, con cota de árbol de expansión mínima |
+| Heurísticas | Vecino más cercano, 2-aproximación por árbol de expansión mínima, 2-opt, búsqueda local iterada |
+| Autonomía y recargas | Los solvers deciden el orden; un paso común inserta las recargas y da el costo real (§4) |
+| Autonomía mínima | Búsqueda binaria sobre la autonomía con la que la red de recarga permite atender a todos los clientes (§4) |
+| Análisis estructural | DFS: componentes conexas (clientes inalcanzables) y puntos de articulación (Tarjan) en la red de recarga |
+| Red mínima de soporte | Prim entre la base y las estaciones; `escenarios.csv` compara su costo entre escenarios |
+| Datasets | Generador con semilla y casos adversariales hechos a mano (§7) |
+| Juez y benchmark | Verificación de rutas, veredictos con tiempo y memoria dinámica, gap y ranking (§5) |
+| Exportación | Rutas en TXT y SVG; resultados, ranking y escenarios en CSV (§6) |
 
 La red de recarga tiene como nodos la base y las estaciones. Dos nodos se conectan si su distancia de vuelo no supera la autonomía.
 
@@ -56,7 +56,7 @@ La descomposición es la que hace tratable el problema: el exacto y las heuríst
 
 ### Estructura espacial
 
-El filtro por caja envolvente es la consulta espacial del grafo de visibilidad: antes de revisar las aristas de un obstáculo, se descarta con 4 comparaciones si su caja no toca la del tramo. El generador usa además una cuadrícula para repartir los obstáculos sin solape (§2). No se implementó un índice por celdas para el grafo. Medición en `extreme_max`: el grafo de visibilidad tarda 1,42 s y Dijkstra 0,80 s, de unos 2,2 s de preparación (el 43 % del límite). Por cada par de puntos se hacen en promedio solo 6,4 pruebas geométricas reales; recorrer las 150 cajas cuesta como máximo 0,73 s. Un índice ahorraría parte de esos 0,73 s, una estimación no medida, a cambio de casos de borde (tramos sobre los límites de las celdas) que podrían crear aristas inválidas. Si en otro equipo la preparación de `extreme_max` pasara de unos 3,5 s, sería la primera optimización a considerar.
+El filtro por caja envolvente es la consulta espacial del grafo de visibilidad: antes de revisar las aristas de un obstáculo, se descarta con 4 comparaciones si su caja no toca la del tramo. El generador usa además una cuadrícula para repartir los obstáculos sin solape (§2). No se implementó un índice por celdas para el grafo. Medición en `extreme_max`: el grafo de visibilidad tarda 1,42 s y Dijkstra 0,80 s, de unos 2,2 s de preparación (el 44 % del límite). Por cada par de puntos se hacen en promedio solo 6,4 pruebas geométricas reales; recorrer las 150 cajas cuesta como máximo 0,73 s. Un índice ahorraría parte de esos 0,73 s, una estimación no medida, a cambio de casos de borde (tramos sobre los límites de las celdas) que podrían crear aristas inválidas. Si en otro equipo la preparación de `extreme_max` pasara de unos 3,5 s, sería la primera optimización a considerar.
 
 ### Qué costo optimiza cada técnica
 
@@ -115,12 +115,12 @@ Los escenarios generados usan como batería la autonomía mínima × 1,2, redond
 Programa:
 
 - Un solo programa de consola, con un módulo para resolver escenarios y otro para el juez.
-- Menú interactivo: 1 generar datasets, 2 resolver un escenario, 3 ejecutar el juez y benchmark, 4 analizar la red de recarga.
+- Menú interactivo: 1 generar escenarios, 2 resolver un escenario, 3 ejecutar el juez y benchmark, 4 analizar la red de recarga.
 - Se ejecuta desde la raíz del proyecto: las rutas por defecto (`data/generated/`, `data/adversarial/`, `output/`) son relativas a ella.
 - Con MinGW se enlaza estático, para que el `.exe` funcione en cualquier PC con Windows sin instalar MinGW.
 - El menú valida la entrada numérica, vacía la salida en cada mensaje (necesario con `cin.tie(NULL)`), lee rutas con `getline` y ofrece valores por defecto con Enter.
 - Código en español, sin tildes ni ñ: `PascalCase` para tipos, `camelCase` para funciones y variables, y `MAYUSCULAS` para constantes. Los comentarios también van en español.
-  - **Términos en inglés:** se mantienen los que la guía usa en inglés (*solver*, *dataset*, *benchmark*, *ranking*, *gap*, *branch and bound*, *2-opt*) y los nombres propios (Dijkstra, Prim, Tarjan).
+  - **Términos en inglés:** se mantienen los términos técnicos habituales en inglés (*solver*, *dataset*, *benchmark*, *ranking*, *gap*, *branch and bound*, *2-opt*) y los nombres propios (Dijkstra, Prim, Tarjan).
   - **Formatos:** los de §6 no se traducen, porque son datos y no código.
 
 Resolución:
@@ -148,7 +148,7 @@ Juez:
 - `gap_cota` es el porcentaje sobre el árbol de expansión mínima de la base y los clientes atendibles, que nunca supera al óptimo; es un máximo garantizado de cuánto se aleja la ruta del óptimo.
 - Ranking por categoría: más casos OK, luego menor gap medio y, con empate, el nombre del algoritmo. El tiempo medio se informa pero no ordena: los empates de gap aparecen cuando dos técnicas dan las mismas rutas, y entonces sus tiempos difieren en microsegundos que cambian entre corridas. Un margen de tolerancia en el tiempo tampoco sirve, porque no es transitivo y el ordenamiento lo exige.
 - Salidas: `output/judge/results.csv`, `output/judge/ranking.csv`, `output/judge/escenarios.csv` y una ruta por caso y algoritmo en `output/judge/routes/` (formatos en §6).
-- `escenarios.csv` describe cada escenario, sin depender del algoritmo: tamaño del grafo de navegación, tiempo de preparación, autonomía mínima, red mínima de soporte, estaciones críticas y excluidos por motivo. Sirve para comparar escenarios entre sí, como pide RF12 con el costo de infraestructura. Se calcula después de las rutas del caso, así que no suma a su tiempo ni a su memoria.
+- `escenarios.csv` describe cada escenario, sin depender del algoritmo: tamaño del grafo de navegación, tiempo de preparación, autonomía mínima, red mínima de soporte, estaciones críticas y excluidos por motivo. Sirve para comparar escenarios entre sí, por ejemplo el costo de la red mínima de soporte o cómo crece el grafo con la entrada. Se calcula después de las rutas del caso, así que no suma a su tiempo ni a su memoria.
 
 ## 6. Formatos de archivo
 
@@ -219,7 +219,7 @@ Dibujo de la ruta (SVG, junto al TXT al resolver un escenario desde el menú). M
 | Large | 41–200 | 6–12 | 15–50 | ≤ 400 | 3 s | 512 MB |
 | Extreme | 201–1000 | 12–25 | 50–150 | ≤ 1500 | 5 s | 512 MB |
 
-Los rangos cumplen la regla acordada: construir el grafo de misión (grafo de visibilidad y matriz de distancias) usa como máximo la mitad del tiempo límite, incluso en el peor caso.
+Los rangos se eligieron con este criterio: construir el grafo de misión (grafo de visibilidad y matriz de distancias) usa como máximo la mitad del tiempo límite, incluso en el peor caso.
 
 Medición de la preparación (grafo de misión y red de recarga; Release `-O3`, equipo de `docs/resultados/`). El peor caso usa todos los rangos en su máximo:
 
@@ -227,7 +227,7 @@ Medición de la preparación (grafo de misión y red de recarga; Release `-O3`, 
 | --- | --- | --- | --- |
 | Large, peor caso | 445 | 21 554 | 0,07 s (2 % del límite) |
 | Extreme, semillas 1–5 | 783–1 005 | 63 576–108 135 | 0,31–0,54 s |
-| Extreme, peor caso (`extreme_max`) | 1 735 | 198 915 | 2,1–2,2 s (43 % del límite) |
+| Extreme, peor caso (`extreme_max`) | 1 735 | 198 915 | 2,1–2,2 s (43–44 % del límite) |
 
 Dos optimizaciones hacen que el peor caso Extreme quepa, sin cambiar los resultados:
 
@@ -236,18 +236,14 @@ Dos optimizaciones hacen que el peor caso Extreme quepa, sin cambiar los resulta
 
 Los casos hechos a mano de `data/adversarial/` usan la categoría `ADVERSARIAL`, con los mismos límites que Small, y semilla 0.
 
-El set de benchmark incluye además `extreme_max`: un Extreme con todos los rangos en su máximo (1000 clientes, 25 estaciones, 150 obstáculos), para comprobar que el peor caso permitido cabe en el límite. En el benchmark final tardó entre 3,98 y 4,15 s de 5, según la corrida, con 24 MB de memoria dinámica. Los resultados completos están en [`docs/resultados/`](resultados/README.md).
+El set de benchmark incluye además `extreme_max`: un Extreme con todos los rangos en su máximo (1000 clientes, 25 estaciones, 150 obstáculos), para comprobar que el peor caso permitido cabe en el límite. En el benchmark tardó entre 3,98 y 4,15 s de 5, según la corrida, con 24 MB de memoria dinámica. Los resultados completos están en [`docs/resultados/`](resultados/README.md).
 
 ## 8. Fuera de alcance
 
 - Varios drones.
 - Demanda por cliente y capacidad de carga.
 - Tasa de consumo distinta de la distancia.
-- Prioridades, ventanas de tiempo y clientes opcionales. La guía los menciona (RF01 y el caso de estudio), pero cambian la función de costo y las reglas de factibilidad de todos los solvers y del juez. Con ventanas de tiempo, incluso decidir si existe una ruta válida es NP-difícil, así que el exacto y la búsqueda binaria perderían sus garantías actuales. El proyecto se concentra en las restricciones geométricas y de autonomía.
+- Prioridades, ventanas de tiempo y clientes opcionales: cambian la función de costo y las reglas de factibilidad de todos los solvers y del juez. Con ventanas de tiempo, incluso decidir si existe una ruta válida es NP-difícil, así que el exacto y la búsqueda binaria perderían las garantías que tienen. El proyecto se concentra en las restricciones geométricas y de autonomía.
 - Obstáculos como segmentos sueltos: un muro se modela como un polígono delgado (`adv_enclosed`).
-- Held-Karp u otro exacto adicional.
-- Un segundo ejecutable para el juez. La guía lo recomienda; aquí el juez verifica cada ruta con código independiente de los solvers y mide la memoria por algoritmo con su propio contador (§5), que era lo que justificaba separar los procesos.
-
-## 9. Por definir
-
-Nada por ahora.
+- Held-Karp u otro exacto adicional: el branch and bound resuelve Small dentro del límite.
+- Un segundo ejecutable para el juez. Separar los procesos serviría para verificar las rutas con código aparte de los solvers y para medir la memoria de cada ejecución; el juez ya hace ambas cosas dentro del mismo programa (§5).

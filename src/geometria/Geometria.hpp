@@ -57,7 +57,7 @@ namespace Geometria {
 
     /**
      * @brief Valida si una trayectoria entre u y v interseca o penetra el interior de un polígono de exclusión.
-     * Requisito RF04: segmento(u, v) ∩ interior(poligono) = ∅.
+     * Condición de validez: segmento(u, v) ∩ interior(poligono) = ∅.
      * Complejidad, con n vértices del polígono: O(n) en el caso común (el tramo no pasa por
      * vértices); O(n^2) si pasa por vértices, porque se revisa un punto medio por cada tramo
      * entre ellos y cada revisión es O(n). Espacio O(1) en el caso común, O(n) en el otro.

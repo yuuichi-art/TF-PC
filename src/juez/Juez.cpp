@@ -267,7 +267,7 @@ CasoJuzgado juzgarEscenario(const Escenario& s, const std::string& carpetaRutas)
     return {filas, describirEscenario(s, solver)};
 }
 
-// Avance en consola: una línea por caso y el motivo de cada ruta que no dio OK.
+// Progreso en consola: una línea por caso y el motivo de cada ruta que no dio OK.
 void imprimirCaso(std::ostream& registro, size_t numero, size_t total, const Escenario& s,
                   const std::vector<FilaJuez>& filas) {
     int ok = 0;
@@ -301,6 +301,7 @@ ResultadoBenchmark ejecutar(const std::vector<std::string>& archivosEscenario, c
                             std::ostream& registro) {
     std::vector<Escenario> escenarios;
     for (const std::string& archivo : archivosEscenario) escenarios.push_back(ArchivoEscenario::cargar(archivo));
+    // En un empate de tamaño, stable_sort conserva el orden de entrada de los archivos.
     std::stable_sort(escenarios.begin(), escenarios.end(),
                      [](const Escenario& a, const Escenario& b) { return tamanoDe(a) < tamanoDe(b); });
 
@@ -337,6 +338,7 @@ std::vector<FilaRanking> armarRanking(const std::vector<FilaJuez>& filas) {
             total.gapMedio /= total.casosOk;
             total.tiempoMedioMs /= total.casosOk;
         }
+        // La clave es el par (categoría, algoritmo). Su primer valor sirve para agrupar.
         porCategoria[entrada.first.first].push_back(total);
     }
 

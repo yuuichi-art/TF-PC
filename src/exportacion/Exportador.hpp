@@ -12,7 +12,7 @@
 namespace geodrone {
 
 /**
- * @brief Exportación de resultados (RF15) con los formatos de docs/decisiones.md §6.
+ * @brief Exportación de resultados con los formatos de docs/decisiones.md §6.
  */
 namespace Exportador {
 
@@ -54,7 +54,7 @@ namespace Exportador {
     /**
      * @brief Dibujo del escenario y la ruta en SVG, que se abre en cualquier navegador: obstáculos,
      * trayectoria, base, estaciones y clientes atendidos o excluidos, con título y leyenda.
-     * Es solo visualización (opcional según la guía): la validación oficial es la del juez.
+     * Es solo visualización: la validación oficial es la del juez.
      * El eje y se invierte, porque en SVG crece hacia abajo. O(puntos + vértices de obstáculos).
      */
     void escribirSvg(const Escenario& escenario, const Ruta& ruta, std::ostream& salida);

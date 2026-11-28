@@ -9,9 +9,9 @@ namespace geodrone {
 
 namespace {
 
-// Cada bloque lleva delante una cabecera con su tamaño, para poder descontarlo al liberarlo
-// (operator delete no siempre recibe el tamaño). La cabecera mide alignof(max_align_t) bytes
-// para que el bloque que se entrega quede tan bien alineado como lo dejaría malloc.
+// Disposición del bloque: [cabecera con el tamaño] [memoria entregada al programa].
+// Al liberar, se retrocede hasta la cabecera para leer cuántos bytes descontar del total.
+// La cabecera mide alignof(max_align_t) bytes para conservar la alineación dada por malloc.
 constexpr std::size_t CABECERA = alignof(std::max_align_t);
 const double BYTES_POR_MB = 1024.0 * 1024.0;
 

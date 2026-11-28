@@ -39,7 +39,8 @@ public:
         ResultadoDijkstra resultado(n, origen);
         if (origen < 0 || origen >= n) return resultado;
 
-        // Cola de mínimos ordenada por distancia acumulada: pair<distancia, nodo>
+        // Cada par guarda (distancia acumulada, nodo). Con std::greater sale primero
+        // el de menor distancia.
         using ElementoCola = std::pair<double, int>;
         std::priority_queue<ElementoCola, std::vector<ElementoCola>, std::greater<ElementoCola>> cola;
 
@@ -49,7 +50,7 @@ public:
         const auto& adyacencia = grafo.adyacencia();
 
         while (!cola.empty()) {
-            auto [d, u] = cola.top();
+            auto [d, u] = cola.top();  // Copia la distancia y el nodo del par antes de retirarlo.
             cola.pop();
 
             // Entrada vieja: el nodo ya se sacó antes con una distancia menor

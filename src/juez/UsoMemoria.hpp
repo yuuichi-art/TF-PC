@@ -4,7 +4,7 @@
 namespace geodrone {
 
 /**
- * @brief Medición de la memoria dinámica (heap) del programa, para el juez (RF14).
+ * @brief Medición de la memoria dinámica (heap) del programa, para el juez.
  *
  * UsoMemoria.cpp reemplaza los operadores globales new y delete por versiones que cuentan los
  * bytes reservados y liberados. Así la medición:

@@ -24,7 +24,7 @@ struct ArbolMinimo {
  * En cada paso agrega el nodo fuera del árbol más cercano a él y actualiza las distancias
  * de los demás. Con matriz (grafo completo) no hace falta cola de prioridad.
  *
- * Uso: red mínima de soporte entre estaciones (RF12), cota inferior del branch and bound
+ * Uso: red mínima de soporte entre estaciones, cota inferior del branch and bound
  * y base de la 2-aproximación.
  * Complejidad: O(k^2) en tiempo y O(k) en espacio, con k = nodos.size().
  * La arista más larga del árbol es además la menor autonomía con la que todos los nodos

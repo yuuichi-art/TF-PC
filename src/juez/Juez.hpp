@@ -41,7 +41,7 @@ struct FilaJuez {
 /**
  * @brief Una fila del CSV de escenarios: tamaño, grafo de navegación y red de recarga de un
  * escenario. No depende del algoritmo. Permite comparar escenarios entre sí, por ejemplo el
- * costo de la red mínima de soporte (RF12) o cómo crece el grafo con la entrada.
+ * costo de la red mínima de soporte o cómo crece el grafo con la entrada.
  */
 struct FilaEscenario {
     std::string escenario;
@@ -50,15 +50,15 @@ struct FilaEscenario {
     int estaciones = 0;
     int obstaculos = 0;
     int verticesObstaculos = 0;
-    int nodosGrafo = 0;              // Grafo de visibilidad (RF05)
+    int nodosGrafo = 0;              // Grafo de visibilidad
     int aristasGrafo = 0;
-    double preparacionMs = 0.0;      // Grafo de visibilidad, matriz de Dijkstra (RF06) y red de recarga
+    double preparacionMs = 0.0;      // Grafo de visibilidad, matriz de Dijkstra y red de recarga
     double bateria = 0.0;
-    double autonomiaMinima = 0.0;    // Búsqueda binaria (RF10)
-    double costoRedSoporte = 0.0;    // Árbol de expansión mínima de la base y las estaciones (RF12)
+    double autonomiaMinima = 0.0;    // Búsqueda binaria
+    double costoRedSoporte = 0.0;    // Árbol de expansión mínima de la base y las estaciones
     double tramoMaximoRed = 0.0;     // Su arista más larga
-    int estacionesCriticas = 0;      // Puntos de articulación de la red de recarga (RF11)
-    int excluidosObstaculos = 0;     // Clientes separados de la base (DFS, RF11)
+    int estacionesCriticas = 0;      // Puntos de articulación de la red de recarga
+    int excluidosObstaculos = 0;     // Clientes separados de la base (DFS)
     int excluidosBateria = 0;        // Clientes con 2·dRecarga > B
 };
 
@@ -84,7 +84,7 @@ struct FilaRanking {
 };
 
 /**
- * @brief Juez competitivo y benchmark (RF14), según docs/decisiones.md §5.
+ * @brief Juez competitivo y benchmark, según docs/decisiones.md §5.
  */
 namespace Juez {
 
@@ -114,8 +114,8 @@ namespace Juez {
 
     /**
      * @brief Ejecuta todos los algoritmos sobre todos los escenarios, de menor a mayor tamaño
-     * (el avance en consola va de los casos rápidos a los lentos). El exacto solo corre en Small
-     * y en los adversariales. Guarda cada ruta en carpetaRutas y escribe el avance en registro.
+     * (el progreso en consola va de los casos rápidos a los lentos). El exacto solo corre en Small
+     * y en los adversariales. Guarda cada ruta en carpetaRutas y escribe el progreso en registro.
      * La memoria de cada ruta es la dinámica que usó su caso por encima de la que ya estaba
      * reservada al empezarlo (UsoMemoria.hpp), así que no depende de lo ejecutado antes.
      * La fila de cada escenario se calcula después de sus rutas, así que no suma a su tiempo

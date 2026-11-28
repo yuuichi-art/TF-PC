@@ -64,7 +64,7 @@ public:
                                       double ancho = 1000.0, double alto = 1000.0);
 
     /**
-     * @brief Batería del escenario: la autonomía mínima (búsqueda binaria, RF10) por
+     * @brief Batería del escenario: la autonomía mínima (búsqueda binaria) por
      * MARGEN_BATERIA, redondeada hacia arriba a un entero. Al menos 1.
      * Construye el grafo de misión, así que cuesta lo mismo que prepararlo para resolver.
      */

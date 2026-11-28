@@ -79,6 +79,7 @@ struct Busqueda {
             visitado[i] = 1;
             actual.push_back(clientes[i]);
             ramificar(siguiente);
+            // Deshacer la visita deja la ruta parcial y sus marcas listas para probar otro cliente.
             actual.pop_back();
             visitado[i] = 0;
         }

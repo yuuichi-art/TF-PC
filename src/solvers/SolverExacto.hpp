@@ -18,7 +18,7 @@ struct ResultadoExacto {
 };
 
 /**
- * @brief Solver exacto para instancias Small: branch and bound sobre el orden de visita (RF07).
+ * @brief Solver exacto para instancias Small: branch and bound sobre el orden de visita.
  *
  * Recorre en profundidad el árbol de órdenes posibles: cada nivel elige el siguiente cliente.
  * Cada rama lleva el estado del dron (posición, batería y costo volado) y lo extiende con el

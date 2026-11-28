@@ -210,7 +210,7 @@ void probarEjecucionCompleta(const std::string& carpeta) {
     std::cout << "[PRUEBA] 5. Benchmark completo sobre los casos adversariales..." << std::endl;
 
     std::vector<std::string> archivos = Juez::buscarEscenarios(carpeta);
-    assert(archivos.size() == 5);                                    // Solo los .txt, no el README
+    assert(archivos.size() == 6);                                    // Solo los .txt, no el README
     assert(Juez::buscarEscenarios("carpeta_que_no_existe").empty());
 
     const std::string salida = "tmp_prueba_judge";
@@ -219,10 +219,10 @@ void probarEjecucionCompleta(const std::string& carpeta) {
     ResultadoBenchmark resultado = Juez::ejecutar(archivos, salida + "/routes", registro);
     const std::vector<FilaJuez>& filas = resultado.rutas;
 
-    // 5 casos x 6 algoritmos (en los adversariales el exacto sí corre).
-    assert(filas.size() == 30);
+    // 6 casos x 6 algoritmos (en los adversariales el exacto sí corre).
+    assert(filas.size() == 36);
     std::vector<std::string> archivosRutas = Juez::buscarEscenarios(salida + "/routes");
-    assert(archivosRutas.size() == 30);
+    assert(archivosRutas.size() == 36);
     for (const FilaJuez& fila : filas) {
         assert(fila.veredicto == "OK");
         assert(fila.gapMejor >= -1e-9 && fila.gapCota >= -1e-9);
@@ -242,10 +242,10 @@ void probarEjecucionCompleta(const std::string& carpeta) {
     std::string texto = csv.str();
     assert(texto.rfind("escenario,categoria,clientes,algoritmo,veredicto,costo,recargas,excluidos,tiempo_ms,"
                        "memoria_mb,gap_mejor,gap_cota\n", 0) == 0);
-    assert(std::count(texto.begin(), texto.end(), '\n') == 31);
+    assert(std::count(texto.begin(), texto.end(), '\n') == 37);
 
-    // Una fila por escenario, con las exclusiones que describe data/adversarial/README.md.
-    assert(resultado.escenarios.size() == 5);
+    // Una fila por escenario, con las exclusiones y estaciones críticas que describe data/adversarial/README.md.
+    assert(resultado.escenarios.size() == 6);
     for (const FilaEscenario& fila : resultado.escenarios) {
         assert(fila.nodosGrafo > fila.clientes + fila.estaciones);   // Incluye vértices de obstáculos
         assert(fila.aristasGrafo > 0 && fila.costoRedSoporte >= 0);
@@ -253,6 +253,8 @@ void probarEjecucionCompleta(const std::string& carpeta) {
         int bateriaEsperados = fila.escenario == "adv_unreachable_battery" ? 1 : 0;
         assert(fila.excluidosObstaculos == obstaculosEsperados);
         assert(fila.excluidosBateria == bateriaEsperados);
+        int criticasEsperadas = fila.escenario == "adv_critical_station" ? 1 : 0;
+        assert(fila.estacionesCriticas == criticasEsperadas);
         // Hay excluidos por batería justo cuando la autonomía mínima supera la del escenario.
         assert(fila.autonomiaMinima > 0);
         assert((fila.excluidosBateria > 0) == (fila.autonomiaMinima > fila.bateria));
@@ -261,11 +263,11 @@ void probarEjecucionCompleta(const std::string& carpeta) {
     Exportador::escribirEscenariosCsv(resultado.escenarios, csvEscenarios);
     std::string textoEscenarios = csvEscenarios.str();
     assert(textoEscenarios.rfind("escenario,categoria,clientes,estaciones,", 0) == 0);
-    assert(std::count(textoEscenarios.begin(), textoEscenarios.end(), '\n') == 6);
+    assert(std::count(textoEscenarios.begin(), textoEscenarios.end(), '\n') == 7);
 
     std::vector<FilaRanking> ranking = Juez::armarRanking(filas);
     assert(ranking.size() == 6 && ranking.front().posicion == 1 && ranking.back().posicion == 6);
-    for (const FilaRanking& fila : ranking) assert(fila.casosOk == 5 && fila.casos == 5);
+    for (const FilaRanking& fila : ranking) assert(fila.casosOk == 6 && fila.casos == 6);
 
     std::filesystem::remove_all(salida);
 

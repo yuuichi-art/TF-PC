@@ -205,7 +205,8 @@ void probarArchivosAdversariales(const std::string& carpeta) {
     std::cout << "[PRUEBA] 5. Casos adversariales de " << carpeta << "..." << std::endl;
 
     const std::vector<std::string> nombres = {
-        "adv_collinear", "adv_enclosed", "adv_corridor", "adv_concave_trap", "adv_unreachable_battery"
+        "adv_collinear", "adv_enclosed", "adv_corridor", "adv_concave_trap", "adv_unreachable_battery",
+        "adv_critical_station"
     };
     for (const std::string& nombre : nombres) {
         Escenario s = ArchivoEscenario::cargar(carpeta + "/" + nombre + ".txt");
