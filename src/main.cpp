@@ -7,6 +7,7 @@
 #include "escenario/ArchivoEscenario.hpp"
 #include "solvers/SolverMision.hpp"
 
+#include <algorithm>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
@@ -75,7 +76,7 @@ void imprimirResumenEscenario(const Escenario& escenario) {
               << "  Clientes " << escenario.numClientes() << "  Estaciones " << escenario.numEstaciones()
               << "  Obstaculos " << escenario.numObstaculos() << " ("
               << escenario.totalVerticesObstaculos() << " vertices)\n"
-              << "  Bateria " << escenario.bateria << '\n';
+              << "  Autonomia con carga completa: " << escenario.bateria << " unidades de distancia\n";
 }
 
 // Lista de etiquetas; si es muy larga muestra el inicio y el final.
@@ -91,15 +92,41 @@ void imprimirEtiquetas(const std::vector<std::string>& etiquetas) {
     std::cout << '\n';
 }
 
+void imprimirOrdenVisita(const std::vector<std::string>& orden) {
+    constexpr size_t PRIMERAS = 4;
+    constexpr size_t ULTIMAS = 3;
+    const bool resumido = orden.size() > PRIMERAS + ULTIMAS;
+
+    std::cout << "  Orden de visita (" << orden.size() << " entradas)\n    ";
+    for (size_t i = 0; i < orden.size(); ++i) {
+        if (i > 0) std::cout << " -> ";
+        if (resumido && i == PRIMERAS) {
+            std::cout << "... -> ";
+            i = orden.size() - ULTIMAS;
+        }
+        std::cout << (orden[i] == "D0" ? "Base" : orden[i]);
+    }
+    std::cout << '\n';
+    if (resumido) {
+        std::cout << "    Secuencia completa en el TXT (seccion ORDER).\n";
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Opción 1: generar datasets
 // ---------------------------------------------------------------------------------------------
 
 void generarDatasets() {
-    std::cout << "\nGenerar escenarios\n\n";
-    std::cout << "  Categoria  Clientes   Estaciones  Obstaculos  Tiempo  Memoria\n";
-    for (Categoria c : {Categoria::SMALL, Categoria::MEDIUM, Categoria::LARGE,
-                        Categoria::EXTREME}) {
+    const std::vector<Categoria> categorias = {
+        Categoria::SMALL, Categoria::MEDIUM, Categoria::LARGE, Categoria::EXTREME
+    };
+    constexpr bool INCLUIR_PEOR_CASO = true;
+    std::cout << "\nGenerar escenarios\n\n"
+              << "  Se crearan archivos TXT de las cuatro categorias y el caso extra extreme_max.\n"
+              << "  Los archivos existentes con el mismo nombre se reemplazaran.\n\n"
+              << "  Rangos de generacion y limites del juez\n"
+              << "  Categoria  Clientes   Estaciones  Obstaculos  Tiempo  Memoria\n";
+    for (Categoria c : categorias) {
         RangosCategoria rangos = GeneradorDatasets::rangosDe(c);
         LimitesCategoria limites = limitesDe(c);
         std::cout << "  " << std::left << std::setw(10) << nombreCategoria(c)
@@ -113,11 +140,14 @@ void generarDatasets() {
                   << std::setw(6) << limites.limiteMemoriaMB << " MB\n";
     }
 
-    std::string carpeta = preguntarTexto("Carpeta de destino", "data/generated");
-    int semillas = preguntarNumero("Semillas por categoria", 5, 1, 50);
-    std::cout << "  Generando (cada escenario calcula su bateria con la busqueda binaria)...\n" << std::flush;
+    std::cout << "\n  Pulsa Enter para usar el valor entre corchetes.\n";
+    std::string carpeta = preguntarTexto("Ruta de la carpeta de destino", "data/generated");
+    int semillas = preguntarNumero("Cuantos escenarios por categoria (1-50)", 5, 1, 50);
+    std::cout << "  Generando " << categorias.size() * semillas + INCLUIR_PEOR_CASO
+              << " escenarios en " << carpeta << "...\n" << std::flush;
 
-    std::vector<std::string> archivos = GeneradorDatasets::generarConjuntoBenchmark(carpeta, semillas);
+    std::vector<std::string> archivos =
+        GeneradorDatasets::generarConjuntoBenchmark(carpeta, semillas, INCLUIR_PEOR_CASO);
     for (const std::string& archivo : archivos) {
         imprimirResumenEscenario(ArchivoEscenario::cargar(archivo));
     }
@@ -138,6 +168,18 @@ const char* etiquetaAlgoritmo(Algoritmo algoritmo) {
         case Algoritmo::BUSQUEDA_LOCAL_ITERADA: return "Busqueda local iterada";
     }
     return "Algoritmo desconocido";
+}
+
+const char* descripcionAlgoritmo(Algoritmo algoritmo) {
+    switch (algoritmo) {
+        case Algoritmo::BRANCH_AND_BOUND: return "busca la mejor ruta del modelo; solo para casos pequenos.";
+        case Algoritmo::VECINO_MAS_CERCANO: return "elige el cliente pendiente mas cercano.";
+        case Algoritmo::DOS_APROXIMACION: return "ordena las visitas con un arbol de conexiones cortas.";
+        case Algoritmo::VECINO_MAS_CERCANO_2OPT:
+        case Algoritmo::DOS_APROXIMACION_2OPT: return "reordena tramos para acortar el recorrido.";
+        case Algoritmo::BUSQUEDA_LOCAL_ITERADA: return "prueba variantes y compara la distancia con recargas.";
+    }
+    return "";
 }
 
 void imprimirExcluidos(const std::vector<ClienteExcluido>& excluidos) {
@@ -180,8 +222,10 @@ void resolverEscenario() {
     };
     std::cout << "\n  Algoritmos\n";
     for (int opcion = 1; opcion <= cantidad; ++opcion) {
-        std::cout << "    " << opcion << "  " << etiquetaAlgoritmo(algoritmos[opcion - 1])
-                  << (disponible(opcion) ? "" : " | No disponible para este escenario") << '\n';
+        Algoritmo algoritmo = algoritmos[opcion - 1];
+        std::cout << "    " << opcion << "  " << etiquetaAlgoritmo(algoritmo) << '\n'
+                  << "       " << (disponible(opcion) ? descripcionAlgoritmo(algoritmo)
+                                                      : "No disponible para este escenario.") << '\n';
     }
     std::cout << '\n';
     // El valor por defecto siempre está disponible (el exacto o la búsqueda local iterada), así que el
@@ -204,9 +248,8 @@ void resolverEscenario() {
         int atendidos = escenario.numClientes() - static_cast<int>(ruta.excluidos.size());
         std::cout << "  Ruta factible | " << atendidos << " de " << escenario.numClientes()
                   << " clientes atendidos\n"
-                  << "  Distancia volada: " << ruta.costo << "   Recargas: " << ruta.recargas << '\n'
-                  << "  Paradas (D0 = base):";
-        imprimirEtiquetas(ruta.orden);
+                  << "  Distancia volada: " << ruta.costo << " unidades   Recargas: " << ruta.recargas << '\n';
+        imprimirOrdenVisita(ruta.orden);
     } else {
         std::cout << "  Ruta infactible\n";
     }
@@ -229,18 +272,28 @@ void resolverEscenario() {
 // Opción 3: juez y benchmark
 // ---------------------------------------------------------------------------------------------
 
-void imprimirRanking(const std::vector<FilaRanking>& ranking) {
+void imprimirRanking(const std::vector<FilaRanking>& ranking,
+                     const std::vector<FilaEscenario>& escenarios) {
     int categoria = -1;
     for (const FilaRanking& fila : ranking) {
         if (static_cast<int>(fila.categoria) != categoria) {
             categoria = static_cast<int>(fila.categoria);
-            std::cout << "\n  " << nombreCategoria(fila.categoria) << "\n"
-                      << "    #  algoritmo                 OK/casos   gap medio   tiempo medio\n";
+            auto cantidad = std::count_if(escenarios.begin(), escenarios.end(), [&](const FilaEscenario& escenario) {
+                return escenario.categoria == fila.categoria;
+            });
+            std::cout << "\n  " << nombreCategoria(fila.categoria) << " | " << cantidad
+                      << (cantidad == 1 ? " escenario\n" : " escenarios\n")
+                      << "    #  Algoritmo                 Casos aprobados   Brecha media  Tiempo medio\n";
         }
+        std::string aprobados = std::to_string(fila.casosOk) + " de " + std::to_string(fila.casos);
         std::cout << "    " << fila.posicion << "  " << std::left << std::setw(26) << fila.algoritmo << std::right
-                  << std::setw(3) << fila.casosOk << "/" << std::left << std::setw(6) << fila.casos << std::right
-                  << std::fixed << std::setprecision(2) << std::setw(8) << fila.gapMedio << " %"
-                  << std::setw(12) << fila.tiempoMedioMs << " ms\n";
+                  << std::setw(14) << aprobados;
+        if (fila.casosOk > 0) {
+            std::cout << std::fixed << std::setprecision(2) << std::setw(13) << fila.gapMedio << " %"
+                      << std::setw(12) << fila.tiempoMedioMs << " ms\n";
+        } else {
+            std::cout << std::setw(15) << "-" << std::setw(15) << "-" << '\n';
+        }
     }
 }
 
@@ -275,10 +328,15 @@ void ejecutarJuez() {
         tle += fila.veredicto == "TLE";
         mle += fila.veredicto == "MLE";
     }
-    std::cout << "\n  Veredictos: " << ok << " OK, " << wa << " WA, " << tle << " TLE, " << mle << " MLE (de "
-              << filas.size() << " ejecuciones)\n";
-    std::cout << "  Ranking por categoria (mas casos OK, luego menor gap medio; con empate, por nombre):";
-    imprimirRanking(ranking);
+    std::cout << "\n  Escenarios evaluados: " << resultado.escenarios.size()
+              << "   Ejecuciones de algoritmos: " << filas.size() << '\n'
+              << "  " << ok << " aprobadas (OK), " << wa << " rutas invalidas (WA)\n"
+              << "  " << tle << " excedieron el tiempo (TLE), " << mle << " excedieron la memoria (MLE)\n\n"
+              << "  Ranking por categoria: mas aprobados, luego menor brecha; empate por nombre.\n"
+              << "  Casos aprobados: aprobados de todos los que ejecuto ese algoritmo.\n"
+              << "  Brecha media: porcentaje extra de distancia frente a la mejor ruta\n"
+              << "  aprobada de cada escenario. Los promedios usan solo casos aprobados.\n";
+    imprimirRanking(ranking, resultado.escenarios);
     std::cout << "\n  Resultados en " << salida << "/results.csv, ranking en " << salida
               << "/ranking.csv, escenarios (grafo y red de recarga) en " << salida
               << "/escenarios.csv y rutas en " << salida << "/routes/\n";
@@ -287,6 +345,32 @@ void ejecutarJuez() {
 // ---------------------------------------------------------------------------------------------
 // Opción 4: analizar la red de recarga
 // ---------------------------------------------------------------------------------------------
+
+// Recorre la red desde la base omitiendo una estación crítica. Las estaciones que
+// antes eran alcanzables y ya no se visitan son las que dependen de ella.
+// Tiempo O(R^2) y espacio O(R), con R igual al número de estaciones más la base.
+std::vector<std::string> estacionesQueSeAislan(const GrafoMision& mision, const RedRecarga& red,
+                                              int estacionRetirada) {
+    const auto& puntos = red.puntosAlcanzables();
+    std::vector<char> visitado(mision.numEstaciones() + 1, false);
+    std::vector<int> pendientes = {mision.claveBase()};
+    visitado[mision.claveBase()] = true;
+    while (!pendientes.empty()) {
+        int origen = pendientes.back();
+        pendientes.pop_back();
+        for (int destino : puntos) {
+            if (destino == estacionRetirada || visitado[destino] || !red.enlazados(origen, destino)) continue;
+            visitado[destino] = true;
+            pendientes.push_back(destino);
+        }
+    }
+
+    std::vector<std::string> aisladas;
+    for (int clave : puntos) {
+        if (clave != estacionRetirada && !visitado[clave]) aisladas.push_back(mision.etiqueta(clave));
+    }
+    return aisladas;
+}
 
 void analizarRed() {
     std::cout << "\nRed de recarga\n\n";
@@ -306,7 +390,8 @@ void analizarRed() {
         int clave = mision.claveEstacion(s);
         if (!red.esAlcanzable(clave)) sinConexion.push_back(mision.etiqueta(clave));
     }
-    std::cout << "  Estaciones alcanzables desde la base: " << mision.numEstaciones() - sinConexion.size()
+    std::cout << "  Estaciones alcanzables desde la base con la autonomia del escenario: "
+              << mision.numEstaciones() - sinConexion.size()
               << " de " << mision.numEstaciones() << '\n';
     if (!sinConexion.empty()) {
         std::cout << "  Sin conexion con la base:";
@@ -314,30 +399,42 @@ void analizarRed() {
     }
 
     // Estaciones críticas: puntos de articulación (Tarjan).
-    std::vector<std::string> criticas;
-    for (int clave : red.estacionesCriticas()) criticas.push_back(mision.etiqueta(clave));
-    std::cout << "  Estaciones criticas (puntos de articulacion):";   // imprimirEtiquetas antepone un espacio
+    const auto criticas = red.estacionesCriticas();
     if (criticas.empty()) {
-        std::cout << " ninguna\n";
+        std::cout << "  Estaciones criticas: ninguna\n";
     } else {
-        imprimirEtiquetas(criticas);
+        std::cout << "  Estaciones criticas: su perdida deja otras sin conexion con la base.\n";
+        for (int clave : criticas) {
+            std::cout << "    Si falla " << mision.etiqueta(clave) << ", quedan aisladas:";
+            imprimirEtiquetas(estacionesQueSeAislan(mision, red, clave));
+        }
     }
 
     // Red mínima de soporte: árbol de expansión mínima entre la base y las estaciones (Prim).
     std::vector<int> nodos;
     ArbolMinimo arbol = RedRecarga::arbolSoporte(mision, nodos);
-    std::cout << "  Red minima de soporte: costo " << arbol.costo << ", tramo mas largo " << arbol.aristaMaxima << '\n';
-    for (size_t i = 1; i < nodos.size(); ++i) {
-        if (arbol.padre[i] < 0) continue;
-        int desde = nodos[arbol.padre[i]];
-        std::cout << "    " << mision.etiqueta(desde) << " - " << mision.etiqueta(nodos[i])
-                  << "  " << mision.distancia(desde, nodos[i]) << '\n';
+    std::cout << "\n  Red minima de soporte\n";
+    if (nodos.size() <= 1) {
+        std::cout << "  No hay estaciones conectables por geometria desde la base.\n";
+    } else {
+        std::cout << "  Conexiones seleccionadas entre la base y las estaciones (D0 = base).\n"
+                  << "  Se calculan por distancia de vuelo, sin aplicar el limite de bateria.\n"
+                  << "  Distancia total de las conexiones: " << arbol.costo << " unidades\n"
+                  << "  Conexion mas larga: " << arbol.aristaMaxima << " unidades\n\n"
+                  << "    Punto A   Punto B   Distancia de vuelo (unidades)\n";
+        for (size_t i = 1; i < nodos.size(); ++i) {
+            if (arbol.padre[i] < 0) continue;
+            int desde = nodos[arbol.padre[i]];
+            std::cout << "    " << std::left << std::setw(10) << mision.etiqueta(desde)
+                      << std::setw(10) << mision.etiqueta(nodos[i]) << std::right
+                      << mision.distancia(desde, nodos[i]) << '\n';
+        }
     }
 
     // Autonomía mínima (búsqueda binaria) frente a la del escenario.
     double minima = RedRecarga::autonomiaMinima(mision);
-    std::cout << "  Autonomia minima para atender a todos los clientes: " << minima
-              << " (el escenario tiene " << escenario.bateria << ")\n";
+    std::cout << "\n  Autonomia minima para clientes conectados por geometria: " << minima << " unidades\n"
+              << "  Autonomia del escenario: " << escenario.bateria << " unidades\n";
 
     imprimirExcluidos(solver.excluidos());
 }
