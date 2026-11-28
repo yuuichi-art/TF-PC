@@ -115,7 +115,7 @@ Los escenarios generados usan como batería la autonomía mínima × 1,2, redond
 Programa:
 
 - Un solo programa de consola, con un módulo para resolver escenarios y otro para el juez.
-- Menú interactivo: 1 generar datasets, 2 resolver un escenario, 3 ejecutar el juez y benchmark, 4 analizar la red de recarga.
+- Menú interactivo: 1 generar escenarios, 2 resolver un escenario, 3 ejecutar el juez y benchmark, 4 analizar la red de recarga.
 - Se ejecuta desde la raíz del proyecto: las rutas por defecto (`data/generated/`, `data/adversarial/`, `output/`) son relativas a ella.
 - Con MinGW se enlaza estático, para que el `.exe` funcione en cualquier PC con Windows sin instalar MinGW.
 - El menú valida la entrada numérica, vacía la salida en cada mensaje (necesario con `cin.tie(NULL)`), lee rutas con `getline` y ofrece valores por defecto con Enter.

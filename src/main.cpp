@@ -33,7 +33,7 @@ std::string recortar(const std::string& texto) {
 // Lee una línea completa (las rutas pueden tener espacios). Enter acepta el valor por defecto.
 // Con cin.tie(NULL) la pregunta no se mostraría antes de leer: por eso termina en flush.
 std::string preguntarTexto(const std::string& pregunta, const std::string& valorPorDefecto) {
-    std::cout << pregunta << " [" << valorPorDefecto << "]: " << std::flush;
+    std::cout << "  " << pregunta << " [" << valorPorDefecto << "] > " << std::flush;
     std::string linea;
     if (!std::getline(std::cin, linea)) {
         entradaCerrada = true;
@@ -64,27 +64,18 @@ int preguntarNumero(const std::string& pregunta, int valorPorDefecto, int minimo
 // Presentación
 // ---------------------------------------------------------------------------------------------
 
-void imprimirPortada() {
-    std::cout << "========================================================================\n";
-    std::cout << "       UNIVERSIDAD SAN IGNACIO DE LOYOLA - FACULTAD DE INGENIERIA       \n";
-    std::cout << "             PROGRAMACION COMPETITIVA (2026) - GRUPO 4                 \n";
-    std::cout << "                       GEODRONE CHALLENGE                               \n";
-    std::cout << "   Optimizacion de Rutas de Entrega con Drones en Entornos Urbanos      \n";
-    std::cout << "========================================================================\n";
-    std::cout << " Integrantes:\n";
-    std::cout << "   - Caso Egaovil, Pedro Yuichi        (2411176)\n";
-    std::cout << "   - Fernandez Totocayo, Henry Daniel  (2412247)\n";
-    std::cout << "   - Patino Quispe, Renato Enrique     (2410049)\n";
-    std::cout << "   - Chanca Melgar, Yarel Joshua       (2411997)\n";
-    std::cout << " Docente: Jomark Pablo Noriega Zapata\n";
-    std::cout << "========================================================================\n";
+void imprimirEncabezado() {
+    std::cout << "GeoDrone Challenge\n"
+              << "USIL | Programacion Competitiva 2026 | Grupo 4\n";
 }
 
-void imprimirResumenEscenario(const Escenario& s) {
-    std::cout << "  Escenario " << s.nombre << " (" << nombreCategoria(s.categoria) << ", semilla " << s.semilla
-              << "): clientes " << s.numClientes() << ", estaciones " << s.numEstaciones() << ", obstaculos "
-              << s.numObstaculos() << " (" << s.totalVerticesObstaculos() << " vertices), bateria " << s.bateria
-              << "\n";
+void imprimirResumenEscenario(const Escenario& escenario) {
+    std::cout << "  " << escenario.nombre << " | " << nombreCategoria(escenario.categoria)
+              << " | Semilla " << escenario.semilla << '\n'
+              << "  Clientes " << escenario.numClientes() << "  Estaciones " << escenario.numEstaciones()
+              << "  Obstaculos " << escenario.numObstaculos() << " ("
+              << escenario.totalVerticesObstaculos() << " vertices)\n"
+              << "  Bateria " << escenario.bateria << '\n';
 }
 
 // Lista de etiquetas; si es muy larga muestra el inicio y el final.
@@ -105,7 +96,7 @@ void imprimirEtiquetas(const std::vector<std::string>& etiquetas) {
 // ---------------------------------------------------------------------------------------------
 
 void generarDatasets() {
-    std::cout << "\n--- GENERAR DATASETS ---\n";
+    std::cout << "\nGenerar escenarios\n\n";
     std::cout << "  Categoria  Clientes   Estaciones  Obstaculos  Tiempo  Memoria\n";
     for (Categoria c : {Categoria::SMALL, Categoria::MEDIUM, Categoria::LARGE,
                         Categoria::EXTREME}) {
@@ -137,18 +128,49 @@ void generarDatasets() {
 // Opción 2: resolver un escenario
 // ---------------------------------------------------------------------------------------------
 
+const char* etiquetaAlgoritmo(Algoritmo algoritmo) {
+    switch (algoritmo) {
+        case Algoritmo::BRANCH_AND_BOUND: return "Branch and Bound (exacto)";
+        case Algoritmo::VECINO_MAS_CERCANO: return "Vecino mas cercano";
+        case Algoritmo::DOS_APROXIMACION: return "2-aproximacion";
+        case Algoritmo::VECINO_MAS_CERCANO_2OPT: return "Vecino mas cercano + 2-opt";
+        case Algoritmo::DOS_APROXIMACION_2OPT: return "2-aproximacion + 2-opt";
+        case Algoritmo::BUSQUEDA_LOCAL_ITERADA: return "Busqueda local iterada";
+    }
+    return "Algoritmo desconocido";
+}
+
+void imprimirExcluidos(const std::vector<ClienteExcluido>& excluidos) {
+    std::vector<std::string> porObstaculos, porBateria;
+    for (const ClienteExcluido& cliente : excluidos) {
+        if (cliente.motivo == "OBSTACLES") {
+            porObstaculos.push_back(cliente.etiqueta);
+        } else {
+            porBateria.push_back(cliente.etiqueta);
+        }
+    }
+    std::cout << "  Clientes excluidos: " << excluidos.size() << '\n';
+    if (!porObstaculos.empty()) {
+        std::cout << "    Por obstaculos (" << porObstaculos.size() << "):";
+        imprimirEtiquetas(porObstaculos);
+    }
+    if (!porBateria.empty()) {
+        std::cout << "    Por bateria (" << porBateria.size() << "):";
+        imprimirEtiquetas(porBateria);
+    }
+}
+
 void resolverEscenario() {
-    std::cout << "\n--- RESOLVER UN ESCENARIO ---\n";
+    std::cout << "\nResolver un escenario\n\n";
     std::string archivo = preguntarTexto("Archivo de escenario", "data/generated/small_1.txt");
     Escenario escenario = ArchivoEscenario::cargar(archivo);
+    std::cout << '\n';
     imprimirResumenEscenario(escenario);
 
     // Memoria del caso, medida como en el juez: lo que se reserva por encima de lo que ya había.
     double memoriaInicio = memoriaActualMB();
     reiniciarPicoMemoria();
     SolverMision solver(escenario);
-    std::cout << std::fixed << std::setprecision(2)
-              << "  Grafo de mision y red de recarga listos en " << solver.preparacionMs() << " ms\n";
 
     // Opciones 1..count; el exacto solo está disponible con pocos clientes atendibles.
     const std::vector<Algoritmo>& algoritmos = todosLosAlgoritmos();
@@ -156,44 +178,51 @@ void resolverEscenario() {
     auto disponible = [&](int opcion) {
         return algoritmos[opcion - 1] != Algoritmo::BRANCH_AND_BOUND || solver.admiteExacto();
     };
+    std::cout << "\n  Algoritmos\n";
     for (int opcion = 1; opcion <= cantidad; ++opcion) {
-        std::cout << "  " << opcion << ". " << nombreAlgoritmo(algoritmos[opcion - 1])
-                  << (disponible(opcion) ? "" : "  (no disponible: demasiados clientes para el exacto)") << '\n';
+        std::cout << "    " << opcion << "  " << etiquetaAlgoritmo(algoritmos[opcion - 1])
+                  << (disponible(opcion) ? "" : " | No disponible para este escenario") << '\n';
     }
+    std::cout << '\n';
     // El valor por defecto siempre está disponible (el exacto o la búsqueda local iterada), así que el
     // bucle termina aunque se cierre la entrada: preguntarNumero devuelve entonces ese valor.
     int opcionPorDefecto = solver.admiteExacto() ? 1 : cantidad;
-    int eleccion = preguntarNumero("Algoritmo", opcionPorDefecto, 1, cantidad);
+    int eleccion = preguntarNumero("Elegir algoritmo", opcionPorDefecto, 1, cantidad);
     while (!disponible(eleccion)) {
         std::cout << "  El exacto no esta disponible para este escenario.\n";
-        eleccion = preguntarNumero("Algoritmo", opcionPorDefecto, 1, cantidad);
+        eleccion = preguntarNumero("Elegir algoritmo", opcionPorDefecto, 1, cantidad);
     }
 
-    Ruta ruta = solver.resolver(algoritmos[eleccion - 1]);
+    Algoritmo algoritmo = algoritmos[eleccion - 1];
+    Ruta ruta = solver.resolver(algoritmo);
+    double memoriaDinamicaMB = memoriaPicoMB() - memoriaInicio;
     LimitesCategoria limites = limitesDe(escenario.categoria);
 
-    std::cout << "\n  Algoritmo:  " << ruta.algoritmo << "\n";
-    std::cout << "  Estado:     " << (ruta.factible ? "OK" : "INFACTIBLE") << "\n";
-    std::cout << std::setprecision(2) << "  Costo:      " << ruta.costo << " (distancia volada, con recargas)\n";
-    std::cout << "  Recargas:   " << ruta.recargas << "\n";
-    std::cout << "  Excluidos:  " << ruta.excluidos.size();
-    for (const ClienteExcluido& cliente : ruta.excluidos) {
-        std::cout << "  " << cliente.etiqueta << " (" << cliente.motivo << ")";
+    std::cout << "\n" << ruta.escenario << " | " << etiquetaAlgoritmo(algoritmo) << "\n\n"
+              << std::fixed << std::setprecision(2);
+    if (ruta.factible) {
+        int atendidos = escenario.numClientes() - static_cast<int>(ruta.excluidos.size());
+        std::cout << "  Ruta factible | " << atendidos << " de " << escenario.numClientes()
+                  << " clientes atendidos\n"
+                  << "  Distancia volada: " << ruta.costo << "   Recargas: " << ruta.recargas << '\n'
+                  << "  Paradas (D0 = base):";
+        imprimirEtiquetas(ruta.orden);
+    } else {
+        std::cout << "  Ruta infactible\n";
     }
-    std::cout << '\n';
-    std::cout << "  Tiempo:     " << ruta.totalMs() << " ms = " << ruta.preparacionMs << " de preparacion + "
-              << ruta.resolucionMs << " de resolucion (limite " << static_cast<int>(limites.limiteTiempoSegundos * 1000)
-              << " ms)\n";
-    std::cout << "  Memoria:    " << memoriaPicoMB() - memoriaInicio << " MB de memoria dinamica pico (limite "
+    imprimirExcluidos(ruta.excluidos);
+
+    std::cout << "\n  Tiempo total: " << ruta.totalMs() << " ms (limite "
+              << static_cast<int>(limites.limiteTiempoSegundos * 1000) << " ms)\n"
+              << "    Preparacion " << ruta.preparacionMs << " ms | Resolucion " << ruta.resolucionMs << " ms\n"
+              << "  Memoria dinamica pico: " << memoriaDinamicaMB << " MB (limite "
               << static_cast<int>(limites.limiteMemoriaMB) << " MB)\n";
-    std::cout << "  Orden:     ";
-    imprimirEtiquetas(ruta.orden);
 
     std::string salida = "output/" + ruta.escenario + "_" + ruta.algoritmo;
     Exportador::guardarRuta(ruta, salida + ".txt");
     Exportador::guardarSvg(escenario, ruta, salida + ".svg");
-    std::cout << "  Ruta completa (" << ruta.trayectoria.size() << " puntos) exportada en " << salida << ".txt\n"
-              << "  Dibujo de la ruta en " << salida << ".svg (se abre con cualquier navegador)\n";
+    std::cout << "\n  Mapa (abrir en el navegador)\n    " << salida << ".svg\n"
+              << "  Trayectoria TXT (" << ruta.trayectoria.size() << " puntos)\n    " << salida << ".txt\n";
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -216,7 +245,7 @@ void imprimirRanking(const std::vector<FilaRanking>& ranking) {
 }
 
 void ejecutarJuez() {
-    std::cout << "\n--- JUEZ Y BENCHMARK ---\n";
+    std::cout << "\nJuez y benchmark\n\n";
     std::string carpeta = preguntarTexto("Carpeta de escenarios", "data/generated");
     std::string adversariales = preguntarTexto("Incluir los casos de data/adversarial (s/n)", "s");
 
@@ -226,7 +255,7 @@ void ejecutarJuez() {
         archivos.insert(archivos.end(), extra.begin(), extra.end());
     }
     if (archivos.empty()) {
-        std::cout << "  No hay escenarios en " << carpeta << ". Genere datasets con la opcion 1.\n";
+        std::cout << "  No hay escenarios en " << carpeta << ". Usa la opcion 1 para generarlos.\n";
         return;
     }
 
@@ -260,7 +289,7 @@ void ejecutarJuez() {
 // ---------------------------------------------------------------------------------------------
 
 void analizarRed() {
-    std::cout << "\n--- ANALIZAR RED DE RECARGA ---\n";
+    std::cout << "\nRed de recarga\n\n";
     std::string archivo = preguntarTexto("Archivo de escenario", "data/generated/medium_1.txt");
     Escenario escenario = ArchivoEscenario::cargar(archivo);
     imprimirResumenEscenario(escenario);
@@ -310,18 +339,7 @@ void analizarRed() {
     std::cout << "  Autonomia minima para atender a todos los clientes: " << minima
               << " (el escenario tiene " << escenario.bateria << ")\n";
 
-    std::vector<std::string> porObstaculos, porBateria;
-    for (const ClienteExcluido& cliente : solver.excluidos()) {
-        if (cliente.motivo == "OBSTACLES") {
-            porObstaculos.push_back(cliente.etiqueta);
-        } else {
-            porBateria.push_back(cliente.etiqueta);
-        }
-    }
-    std::cout << "  Clientes separados por obstaculos: " << porObstaculos.size();
-    if (!porObstaculos.empty()) imprimirEtiquetas(porObstaculos); else std::cout << '\n';
-    std::cout << "  Clientes fuera del alcance de la bateria: " << porBateria.size();
-    if (!porBateria.empty()) imprimirEtiquetas(porBateria); else std::cout << '\n';
+    imprimirExcluidos(solver.excluidos());
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -331,14 +349,13 @@ int main() {
     std::ios_base::sync_with_stdio(false);
     std::cin.tie(NULL);
 
-    imprimirPortada();
+    imprimirEncabezado();
     while (true) {
-        std::cout << "\n=== MENU ===\n"
-                  << "  1. Generar datasets\n"
-                  << "  2. Resolver un escenario\n"
-                  << "  3. Ejecutar juez y benchmark\n"
-                  << "  4. Analizar red de recarga\n"
-                  << "  0. Salir\n";
+        std::cout << "\n  1  Generar escenarios\n"
+                  << "  2  Resolver un escenario\n"
+                  << "  3  Ejecutar juez y benchmark\n"
+                  << "  4  Analizar red de recarga\n"
+                  << "  0  Salir\n\n";
         int opcion = preguntarNumero("Opcion", 0, 0, 4);
         if (opcion == 0) break;
         // Cada opción empieza con el formato normal de números: las otras dejan std::fixed activo.
@@ -353,6 +370,5 @@ int main() {
         }
         if (entradaCerrada) break;
     }
-    std::cout << "Hasta luego.\n";
     return 0;
 }

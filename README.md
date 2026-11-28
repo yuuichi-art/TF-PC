@@ -152,8 +152,8 @@ El programa se ejecuta desde la raíz del proyecto, porque las rutas por defecto
 
 | Opción | Qué hace |
 | --- | --- |
-| 1. Generar datasets | Crea las semillas 1..N de cada categoría y el peor caso `extreme_max` en `data/generated/`, con la batería calculada por búsqueda binaria. Con los valores por defecto reescribe los archivos versionados con el mismo contenido. |
-| 2. Resolver un escenario | Lee un escenario, deja elegir el algoritmo, muestra costo, recargas, excluidos, tiempo y memoria dinámica, y exporta la ruta en `output/` como TXT y como dibujo SVG, que se abre con cualquier navegador. |
+| 1. Generar escenarios | Crea las semillas 1..N de cada categoría y el peor caso `extreme_max` en `data/generated/`, con la batería calculada por búsqueda binaria. Con los valores por defecto reescribe los archivos versionados con el mismo contenido. |
+| 2. Resolver un escenario | Lee un escenario y deja elegir el algoritmo. Si la ruta es factible, muestra clientes atendidos, distancia volada, recargas y paradas. También informa exclusiones por motivo, tiempo y memoria dinámica. Al final indica dónde quedaron el mapa SVG para abrir en el navegador y la trayectoria TXT, ambos en `output/`. |
 | 3. Ejecutar juez y benchmark | Corre todos los algoritmos sobre los escenarios de una carpeta (y los adversariales), verifica cada ruta, da veredictos OK/WA/TLE/MLE, calcula el gap y muestra el ranking por categoría. Guarda `output/judge/results.csv`, `output/judge/ranking.csv`, `output/judge/escenarios.csv` (grafo y red de recarga de cada escenario) y las rutas. La memoria de cada ruta es la memoria dinámica pico de su caso. |
 | 4. Analizar red de recarga | Muestra estaciones alcanzables, estaciones críticas (puntos de articulación), red mínima de soporte y autonomía mínima. |
 
