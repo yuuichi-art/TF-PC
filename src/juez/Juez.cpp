@@ -49,6 +49,10 @@ Punto puntoDe(const Escenario& s, char tipo, int numero) {
     return s.clientes[numero - 1];
 }
 
+bool estaEnArea(const Escenario& s, const Punto& p) {
+    return p.x >= 0 && p.x <= s.anchoArea && p.y >= 0 && p.y <= s.altoArea;
+}
+
 double porcentajeSobre(double valor, double referencia) {
     return referencia > 0 ? 100.0 * (valor / referencia - 1.0) : 0.0;
 }
@@ -94,6 +98,11 @@ ResultadoVerificacion verificarRuta(const Escenario& escenario, const SolverMisi
                 return falla(p.etiqueta + " no esta en las coordenadas del escenario");
             }
             etiquetasClave.push_back(p.etiqueta);
+        }
+        // Límite operativo: con todos los puntos dentro del rectángulo, cada tramo recto también
+        // lo está, porque el rectángulo es convexo.
+        if (!estaEnArea(escenario, p.punto)) {
+            return falla("el punto " + std::to_string(i) + " (" + p.etiqueta + ") sale del area");
         }
         if (i == 0) continue;
 
@@ -271,7 +280,13 @@ void imprimirCaso(std::ostream& registro, size_t numero, size_t total, const Esc
     }
     registro << "  [" << std::setw(2) << numero << "/" << total << "] " << std::left << std::setw(26) << s.nombre
         << std::right << std::setw(5) << s.numClientes() << " clientes  " << ok << "/" << filas.size()
-        << " OK  mejor " << std::fixed << std::setprecision(2) << mejor << "\n" << std::flush;
+        << " OK  mejor ";
+    if (ok > 0) {
+        registro << std::fixed << std::setprecision(2) << mejor;
+    } else {
+        registro << "-";   // Ninguna ruta OK: no hay mejor costo que mostrar
+    }
+    registro << "\n" << std::flush;
     for (const FilaJuez& fila : filas) {
         if (fila.veredicto != "OK") {
             registro << "         " << fila.algoritmo << ": " << fila.veredicto
@@ -328,10 +343,14 @@ std::vector<FilaRanking> armarRanking(const std::vector<FilaJuez>& filas) {
     std::vector<FilaRanking> ranking;
     for (auto& entrada : porCategoria) {
         std::vector<FilaRanking>& lista = entrada.second;
+        // Con los mismos casos OK y el mismo gap, las rutas son igual de buenas: desempata el
+        // nombre, no el tiempo. Entre rutas iguales el tiempo difiere en ruido de medición
+        // (microsegundos en los casos chicos) y haría que el ranking cambiara entre corridas.
+        // Un margen de tolerancia en el tiempo tampoco sirve: no es transitivo y std::sort lo exige.
         std::sort(lista.begin(), lista.end(), [](const FilaRanking& a, const FilaRanking& b) {
             if (a.casosOk != b.casosOk) return a.casosOk > b.casosOk;
             if (a.gapMedio != b.gapMedio) return a.gapMedio < b.gapMedio;
-            return a.tiempoMedioMs < b.tiempoMedioMs;
+            return a.algoritmo < b.algoritmo;
         });
         for (size_t i = 0; i < lista.size(); ++i) {
             lista[i].posicion = static_cast<int>(i) + 1;

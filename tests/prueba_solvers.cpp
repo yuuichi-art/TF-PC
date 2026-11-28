@@ -352,7 +352,7 @@ void probarGarantiaAproximacion() {
     std::cout << "  -> OK\n" << std::endl;
 }
 
-void probarBusquedaLocalIterada() {
+void probarBusquedaLocalIterada(const std::string& carpetaAdversarial) {
     std::cout << "[PRUEBA] 9. Busqueda local iterada: mejora el costo real, es reproducible y respeta el tiempo..."
               << std::endl;
 
@@ -389,6 +389,17 @@ void probarBusquedaLocalIterada() {
     }
     std::cout << "  La busqueda local iterada llego al optimo en " << iguales << " de 10 escenarios Small" << std::endl;
 
+    // Con menos de 4 clientes prueba todos los órdenes, así que da el óptimo del exacto. Regresión:
+    // small_5 y adv_unreachable_battery (3 atendibles) quedaban un 13 % y un 17 % sobre el exacto.
+    std::vector<Escenario> chicos = {generadoConBateria(Categoria::SMALL, 5),
+                                     ArchivoEscenario::cargar(carpetaAdversarial + "/adv_unreachable_battery.txt")};
+    for (const Escenario& escenario : chicos) {
+        SolverMision solver(escenario);
+        assert(solver.clientesAtendibles().size() == 3);
+        double optimo = solver.resolver(Algoritmo::BRANCH_AND_BOUND).costo;
+        assert(std::abs(solver.resolver(Algoritmo::BUSQUEDA_LOCAL_ITERADA).costo - optimo) < TOLERANCIA);
+    }
+
     // Con un límite de 30 ms y muchas iteraciones pedidas, se detiene a tiempo.
     SolverMision grande(generadoConBateria(Categoria::LARGE, 2));
     const std::vector<int>& clientes = grande.clientesAtendibles();
@@ -423,7 +434,7 @@ int main(int argc, char* argv[]) {
     probarHeuristicasAMano();
     probarHeuristicasDanOrdenesValidos();
     probarGarantiaAproximacion();
-    probarBusquedaLocalIterada();
+    probarBusquedaLocalIterada(carpetaAdversarial);
 
     std::cout << "=========================================================" << std::endl;
     std::cout << "   TODAS LAS PRUEBAS DE LOS SOLVERS PASARON              " << std::endl;

@@ -42,6 +42,22 @@ double costoConRecargas(const PlanificadorRecargas& planificador, const std::vec
     return plan.factible ? plan.costo : INF;
 }
 
+// Prueba todos los órdenes de `orden` y devuelve el de menor costo con recargas. Solo para
+// pocos clientes: son n! órdenes. Ante un empate se queda con `orden`.
+std::vector<int> mejorOrdenEnumerando(const PlanificadorRecargas& planificador, std::vector<int> orden) {
+    std::vector<int> mejor = orden;
+    double mejorCosto = costoConRecargas(planificador, orden);
+    std::sort(orden.begin(), orden.end());   // next_permutation recorre todos desde el orden menor
+    do {
+        double costo = costoConRecargas(planificador, orden);
+        if (costo < mejorCosto - MEJORA_MINIMA) {
+            mejor = orden;
+            mejorCosto = costo;
+        }
+    } while (std::next_permutation(orden.begin(), orden.end()));
+    return mejor;
+}
+
 } // namespace
 
 double costoCiclo(const std::vector<std::vector<double>>& distancias, int base, const std::vector<int>& orden) {
@@ -147,8 +163,13 @@ ResultadoBusquedaIterada busquedaLocalIterada(const PlanificadorRecargas& planif
     resultado.cortadaPorTiempo = !aplicar2Opt(distancias, base, resultado.orden, limite);
     double mejorCosto = costoConRecargas(planificador, resultado.orden);
 
-    // Double-bridge necesita al menos 4 clientes para cortar la ruta en cuatro tramos.
-    if (resultado.orden.size() < 4) return resultado;
+    // Double-bridge necesita al menos 4 clientes para cortar la ruta en cuatro tramos. Con menos
+    // hay a lo sumo 3! = 6 órdenes: se prueban todos con el costo con recargas, así la búsqueda
+    // también optimiza la ruta que se vuela en los casos más chicos (y da el óptimo del exacto).
+    if (resultado.orden.size() < 4) {
+        resultado.orden = mejorOrdenEnumerando(planificador, resultado.orden);
+        return resultado;
+    }
 
     std::mt19937_64 rng(semilla);
     while (resultado.iteraciones < maxIteraciones && !resultado.cortadaPorTiempo) {

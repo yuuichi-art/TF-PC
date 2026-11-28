@@ -240,15 +240,19 @@ void probarArchivosAdversariales(const std::string& carpeta) {
 }
 
 void probarBomYNombres() {
-    std::cout << "[PRUEBA] 6. Archivo con BOM UTF-8 y nombres con espacios..." << std::endl;
+    std::cout << "[PRUEBA] 6. Archivo con BOM UTF-8 y nombres con espacios o comas..." << std::endl;
 
     // El Bloc de notas puede anteponer un BOM (EF BB BF): se ignora y el archivo se lee igual.
     Escenario conBom = leerTexto("\xEF\xBB\xBF" + EJEMPLO_DECISIONES);
     assert(conBom.nombre == "small_001" && conBom.numClientes() == 3);
 
-    // Un nombre con espacios o vacío no se puede guardar, porque el archivo no se podría releer.
+    // Un nombre con comas no se lee: correría las columnas de los CSV del juez.
+    esperarError("NAME a,b\nCATEGORY SMALL\n", "linea 1: el nombre del escenario no puede tener comas");
+
+    // Un nombre con espacios, con comas o vacío no se puede guardar: el archivo no se podría
+    // releer o rompería los CSV.
     Escenario s = leerTexto(EJEMPLO_DECISIONES);
-    for (const std::string& nombreInvalido : {std::string("mi escenario"), std::string("")}) {
+    for (const std::string& nombreInvalido : {std::string("mi escenario"), std::string("a,b"), std::string("")}) {
         s.nombre = nombreInvalido;
         std::ostringstream salida;
         bool rechazado = false;

@@ -82,6 +82,9 @@ namespace SolverHeuristico {
      * aceptación compara el costo real que da el planificador, O(n · R^2) por candidata. Así
      * optimiza la ruta que se vuela sin pagar el planificador en cada intercambio.
      *
+     * Con menos de 4 clientes no hay double-bridge posible: en su lugar prueba los a lo sumo
+     * 3! = 6 órdenes con el costo con recargas y devuelve el mejor (iteraciones queda en 0).
+     *
      * Reproducible: la misma semilla y el mismo número de iteraciones dan la misma ruta, salvo que
      * el límite de tiempo la corte antes.
      * Complejidad: O(iteraciones · (costo de 2-opt + n · R^2)). Espacio O(n).

@@ -248,7 +248,7 @@ void ejecutarJuez() {
     }
     std::cout << "\n  Veredictos: " << ok << " OK, " << wa << " WA, " << tle << " TLE, " << mle << " MLE (de "
               << filas.size() << " ejecuciones)\n";
-    std::cout << "  Ranking por categoria (mas casos OK, luego menor gap medio, luego menor tiempo):";
+    std::cout << "  Ranking por categoria (mas casos OK, luego menor gap medio; con empate, por nombre):";
     imprimirRanking(ranking);
     std::cout << "\n  Resultados en " << salida << "/results.csv, ranking en " << salida
               << "/ranking.csv, escenarios (grafo y red de recarga) en " << salida

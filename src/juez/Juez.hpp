@@ -93,6 +93,7 @@ namespace Juez {
      * exportada con el escenario y la geometría. Del solver solo usa el grafo de misión y la red
      * de recarga, para confirmar las exclusiones. Comprueba que
      * - empieza y termina en la base, y cada punto etiquetado está donde dice el escenario;
+     * - ningún punto sale del área (el límite operativo);
      * - ningún tramo cruza un obstáculo;
      * - la batería simulada tramo a tramo nunca baja de 0 (se llena en la base y las estaciones);
      * - cada cliente se visita una vez o está excluido, y cada exclusión es real según el grafo
@@ -124,7 +125,9 @@ namespace Juez {
                                 std::ostream& registro);
 
     /**
-     * @brief Ranking por categoría: más casos OK, luego menor gap medio, luego menor tiempo medio.
+     * @brief Ranking por categoría: más casos OK, luego menor gap medio y, con empate, el nombre
+     * del algoritmo. El tiempo medio se informa pero no ordena, para que el ranking sea el mismo
+     * en cada corrida (el tiempo cambia entre corridas; el costo, no).
      */
     std::vector<FilaRanking> armarRanking(const std::vector<FilaJuez>& filas);
 

@@ -160,12 +160,18 @@ std::vector<Punto> leerBloquePuntos(LectorPalabras& lector, const Escenario& esc
     return puntos;
 }
 
+// El nombre va en los CSV del juez, separados por comas: con una coma, las columnas se correrían.
+bool tieneComa(const std::string& nombre) {
+    return nombre.find(',') != std::string::npos;
+}
+
 // El nombre se lee como una sola palabra: con espacios el archivo no se podría volver a leer.
 void validarNombre(const std::string& nombre) {
-    bool valido = !nombre.empty() &&
+    bool valido = !nombre.empty() && !tieneComa(nombre) &&
                  std::none_of(nombre.begin(), nombre.end(), [](unsigned char c) { return std::isspace(c) != 0; });
     if (!valido) {
-        throw std::invalid_argument("el nombre del escenario no puede estar vacio ni tener espacios: '" + nombre + "'");
+        throw std::invalid_argument("el nombre del escenario no puede estar vacio ni tener espacios ni comas: '" +
+                                    nombre + "'");
     }
 }
 
@@ -210,6 +216,9 @@ Escenario leer(std::istream& entrada) {
 
     lector.esperarEtiqueta("NAME");
     escenario.nombre = lector.leerPalabra("el nombre del escenario");
+    if (tieneComa(escenario.nombre)) {
+        lector.fallarEnUltima("el nombre del escenario no puede tener comas: '" + escenario.nombre + "'");
+    }
 
     lector.esperarEtiqueta("CATEGORY");
     std::string textoCategoria = lector.leerPalabra("la categoria");

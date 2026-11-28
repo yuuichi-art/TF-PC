@@ -107,6 +107,10 @@ void probarRechazaRutasInvalidas(const std::string& carpeta) {
     esperarRechazo(aMano, solver, r, "no empieza y termina en la base");
 
     r = buena;
+    r.trayectoria.insert(r.trayectoria.begin() + 1, PuntoRuta{Punto(-5, 0), "V"});   // Sale del área
+    esperarRechazo(aMano, solver, r, "el punto 1 (V) sale del area");
+
+    r = buena;
     r.costo += 5;
     esperarRechazo(aMano, solver, r, "costo informado");
 
@@ -163,7 +167,7 @@ FilaJuez crearFila(Categoria categoria, const std::string& algoritmo, const std:
 }
 
 void probarRanking() {
-    std::cout << "[PRUEBA] 4. Ranking: mas casos OK, luego menor gap, luego menor tiempo..." << std::endl;
+    std::cout << "[PRUEBA] 4. Ranking: mas casos OK, luego menor gap, luego el nombre..." << std::endl;
 
     std::vector<FilaJuez> filas = {
         crearFila(Categoria::SMALL, "lento", "OK", 0.0, 10.0),
@@ -179,8 +183,9 @@ void probarRanking() {
     std::vector<FilaRanking> ranking = Juez::armarRanking(filas);
     assert(ranking.size() == 5);
 
-    // Small: preciso (2 OK, gap 0) > rapido (2 OK, gap 1, 5 ms) > lento (2 OK, gap 1, 10 ms) > fallado (1 OK).
-    const std::vector<std::string> esperado = {"preciso", "rapido", "lento", "fallado"};
+    // Small: preciso (2 OK, gap 0) > lento y rapido (2 OK, gap 1: empatan y decide el nombre,
+    // aunque rapido tarde la mitad) > fallado (1 OK).
+    const std::vector<std::string> esperado = {"preciso", "lento", "rapido", "fallado"};
     for (size_t i = 0; i < esperado.size(); ++i) {
         assert(ranking[i].categoria == Categoria::SMALL);
         assert(ranking[i].algoritmo == esperado[i] && ranking[i].posicion == static_cast<int>(i) + 1);
@@ -188,6 +193,15 @@ void probarRanking() {
     assert(ranking[1].casosOk == 2 && ranking[1].casos == 2 && std::abs(ranking[1].gapMedio - 1.0) < 1e-9);
     assert(ranking[3].casosOk == 1 && ranking[3].casos == 2);
     assert(ranking[4].categoria == Categoria::MEDIUM && ranking[4].posicion == 1);
+
+    // Reproducible: con el mismo gap, los tiempos de cada corrida (aquí, invertidos) no cambian el orden.
+    for (bool invertido : {false, true}) {
+        double tiempoBeta = invertido ? 0.085 : 0.080;
+        double tiempoAlfa = invertido ? 0.080 : 0.085;
+        std::vector<FilaRanking> orden = Juez::armarRanking({crearFila(Categoria::LARGE, "beta", "OK", 1.0, tiempoBeta),
+                                                             crearFila(Categoria::LARGE, "alfa", "OK", 1.0, tiempoAlfa)});
+        assert(orden[0].algoritmo == "alfa" && orden[1].algoritmo == "beta");
+    }
 
     std::cout << "  -> OK\n" << std::endl;
 }
