@@ -87,8 +87,9 @@ private:
     bool buscarCaminoRecarga(int inicio, double bateria, int destino, std::vector<int>& camino) const;
 
     // Paso 1: Dijkstra O(R^2) sobre la red de recarga. Orígenes: los puntos que se alcanzan
-    // desde `inicio` con la batería actual. mejor[i] es la distancia hasta puntosAlcanzables()[i]
-    // y anterior[i] el punto anterior en ese camino (-1 si es un origen o no se alcanza).
+    // desde `inicio` con la batería actual. mejor[i] es la distancia hasta puntosAlcanzables()[i].
+    // Tanto i como anterior[i] son posiciones en puntosAlcanzables(). Los valores de esa lista
+    // son las claves del grafo. anterior[i] vale -1 si no hay predecesor.
     std::vector<double> distanciasEnRed(int inicio, double bateria, std::vector<int>& anterior) const;
 
     // Paso 2: el último punto de recarga, desde el cual `destino` es seguro con batería llena,

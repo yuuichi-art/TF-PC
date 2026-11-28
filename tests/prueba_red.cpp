@@ -33,9 +33,9 @@ Escenario soloGeometria(Categoria categoria, uint64_t semilla) {
     return GeneradorDatasets::generarGeometria(GeneradorDatasets::rangosDe(categoria), categoria, semilla);
 }
 
-// Simula la ruta tramo a tramo y comprueba todo lo que el juez exigirá:
-// empieza y termina en la base, visita cada cliente una vez, la batería nunca baja de 0,
-// al llegar a un cliente queda batería para su recarga más cercana, y costo y recargas cuadran.
+// Simula la ruta tramo a tramo y comprueba que empieza y termina en la base, visita cada cliente
+// una vez, la batería nunca baja de 0, al llegar a un cliente queda batería para su recarga más
+// cercana (la regla segura del planificador, más estricta que el juez) y costo y recargas cuadran.
 void verificarPlanValido(const GrafoMision& mision, const RedRecarga& red,
                          const std::vector<int>& orden, const PlanRecargas& plan) {
     assert(plan.factible);
@@ -234,7 +234,7 @@ void probarPlanificadorEnGenerados() {
 }
 
 void probarBateriaAdversarial(const std::string& carpeta) {
-    std::cout << "[PRUEBA] 7. Casos adversariales: cliente fuera de alcance y cliente encerrado..." << std::endl;
+    std::cout << "[PRUEBA] 7. Casos adversariales: cliente fuera de alcance, cliente encerrado y estacion critica..." << std::endl;
 
     // Con B = 60 el cliente (95,95) queda lejos de toda recarga; los otros tres se atienden.
     Escenario s = ArchivoEscenario::cargar(carpeta + "/adv_unreachable_battery.txt");
@@ -251,6 +251,20 @@ void probarBateriaAdversarial(const std::string& carpeta) {
     GrafoMision encerrado(ArchivoEscenario::cargar(carpeta + "/adv_enclosed.txt"));
     double minima = RedRecarga::autonomiaMinima(encerrado);
     assert(std::isfinite(minima) && RedRecarga::esFactible(encerrado, minima));
+
+    // Cadena D0 (10,50) - S1 (40,50) - S2 (70,50) con B = 40: D0 y S2 están a 60, así que a S2
+    // solo se llega por S1, que es la única estación crítica. C1 (85,50) y C2 (70,65) solo se
+    // atienden desde S2 (dRecarga 15). La autonomía mínima la fija C3 (25,60), a 18,03 de D0 y de
+    // S1: B = 2 · √325 ≈ 36,06.
+    Escenario cadena = ArchivoEscenario::cargar(carpeta + "/adv_critical_station.txt");
+    GrafoMision misionCadena(cadena);
+    RedRecarga redCadena(misionCadena, cadena.bateria);
+    assert(redCadena.estacionesCriticas() == std::vector<int>({misionCadena.claveEstacion(0)}));
+    assert(redCadena.puntosAlcanzables().size() == 3);
+    assert(std::abs(redCadena.distanciaARecarga(misionCadena.claveCliente(0)) - 15.0) < TOLERANCIA);
+    assert(std::abs(RedRecarga::autonomiaMinima(misionCadena) - 2.0 * std::sqrt(325.0)) < 1e-6);
+    std::vector<int> todos = {misionCadena.claveCliente(0), misionCadena.claveCliente(1), misionCadena.claveCliente(2)};
+    verificarPlanValido(misionCadena, redCadena, todos, PlanificadorRecargas(misionCadena, redCadena).planificar(todos));
 
     std::cout << "  -> OK\n" << std::endl;
 }

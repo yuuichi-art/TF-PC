@@ -197,7 +197,7 @@ void resolverEscenario() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Opción 3: juez y benchmark (RF14, RF15)
+// Opción 3: juez y benchmark
 // ---------------------------------------------------------------------------------------------
 
 void imprimirRanking(const std::vector<FilaRanking>& ranking) {
@@ -256,7 +256,7 @@ void ejecutarJuez() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Opción 4: analizar la red de recarga (RF10, RF11, RF12)
+// Opción 4: analizar la red de recarga
 // ---------------------------------------------------------------------------------------------
 
 void analizarRed() {
@@ -287,9 +287,9 @@ void analizarRed() {
     // Estaciones críticas: puntos de articulación (Tarjan).
     std::vector<std::string> criticas;
     for (int clave : red.estacionesCriticas()) criticas.push_back(mision.etiqueta(clave));
-    std::cout << "  Estaciones criticas (puntos de articulacion): ";
+    std::cout << "  Estaciones criticas (puntos de articulacion):";   // imprimirEtiquetas antepone un espacio
     if (criticas.empty()) {
-        std::cout << "ninguna\n";
+        std::cout << " ninguna\n";
     } else {
         imprimirEtiquetas(criticas);
     }

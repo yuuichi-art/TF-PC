@@ -117,9 +117,9 @@ public:
 
     /**
      * @brief Construye las aristas de visibilidad evaluando todos los pares de nodos (u, v).
-     * Complejidad: O(|V|^2 * M) en el peor caso, donde M es el número total de aristas de
-     * obstáculos. El filtro por caja envolvente no cambia el peor caso, pero en la práctica
-     * descarta casi todos los obstáculos lejanos con 4 comparaciones cada uno.
+     * Se evalúan O(V^2) pares. Para cada par, la prueba contra un obstáculo de p aristas
+     * cuesta O(p) en el caso común y hasta O(p^2) si el tramo pasa por varios vértices.
+     * El costo por par suma esas pruebas. El filtro descarta cajas disjuntas en O(1).
      * Espacio: O(|V| + |E|).
      * @param usarFiltroCajas Se desactiva solo en las pruebas, para comprobar que el
      *        filtro produce exactamente las mismas aristas.

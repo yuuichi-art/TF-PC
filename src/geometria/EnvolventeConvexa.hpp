@@ -28,7 +28,7 @@ inline std::vector<Punto> envolventeConvexa(std::vector<Punto> puntos) {
     if (n < 3) return puntos;
 
     std::vector<Punto> envolvente(2 * n);
-    int k = 0;
+    int k = 0;  // Cantidad de vértices guardados y posición donde se insertará el siguiente.
 
     // Cadena inferior: de izquierda a derecha.
     for (int i = 0; i < n; ++i) {

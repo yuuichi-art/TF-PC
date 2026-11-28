@@ -137,7 +137,9 @@ bool aplicar2Opt(const std::vector<std::vector<double>>& distancias, int base, s
                 break;
             }
             for (int j = i + 1; j <= n; ++j) {
-                // Quitar (a,b) y (c,d); poner (a,c) y (b,d) invirtiendo el tramo b..c.
+                // Al invertir b..c, las distancias interiores se conservan porque la matriz
+                // es simétrica. Solo cambian los enlaces con los extremos: (a,b) y (c,d)
+                // se sustituyen por (a,c) y (b,d).
                 int a = ciclo[i - 1], b = ciclo[i], c = ciclo[j], d = ciclo[j + 1];
                 double delta = distancias[a][c] + distancias[b][d] - distancias[a][b] - distancias[c][d];
                 if (delta < -MEJORA_MINIMA) {

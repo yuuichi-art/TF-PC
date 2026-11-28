@@ -62,7 +62,7 @@ public:
     static bool esFactible(const GrafoMision& mision, double bateria);
 
     /**
-     * @brief Menor autonomía factible, por búsqueda binaria sobre reales (RF10).
+     * @brief Menor autonomía factible, por búsqueda binaria sobre reales.
      * Busca entre 0 y el doble de la mayor distancia finita de la matriz, con 60 iteraciones
      * fijas: el intervalo final mide menos de 1e-14 veces el inicial.
      * Complejidad: O(60 · (R^2 + K·R)).
@@ -70,7 +70,7 @@ public:
     static double autonomiaMinima(const GrafoMision& mision);
 
     /**
-     * @brief Red mínima de soporte (RF12): árbol de expansión mínima entre la base y las
+     * @brief Red mínima de soporte: árbol de expansión mínima entre la base y las
      * estaciones que los obstáculos no separan de la base. No depende de B. Los nodos del
      * resultado son esas claves, con la base en la posición 0.
      */

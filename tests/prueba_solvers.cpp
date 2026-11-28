@@ -180,7 +180,7 @@ void probarEscenariosConRecargas(const std::string& carpetaAdversarial) {
         escenarios.push_back(generadoConBateria(Categoria::SMALL, semilla));
     }
     for (const char* nombre : {"adv_collinear", "adv_enclosed", "adv_corridor", "adv_concave_trap",
-                               "adv_unreachable_battery"}) {
+                               "adv_unreachable_battery", "adv_critical_station"}) {
         escenarios.push_back(ArchivoEscenario::cargar(carpetaAdversarial + "/" + nombre + ".txt"));
     }
 
@@ -192,8 +192,8 @@ void probarEscenariosConRecargas(const std::string& carpetaAdversarial) {
 
         ResultadoExacto exacto = verificarOptimo(solver.planificador(), clientes);
 
-        // Antes el exacto optimizaba el ciclo sin recargas. Ese orden nunca puede ganarle al
-        // exacto actual, y en escenarios con recargas suele perder.
+        // El orden óptimo sin recargas (el ciclo más corto sobre la matriz) nunca puede ganarle
+        // al exacto, que optimiza el costo con recargas, y en escenarios con recargas suele perder.
         const Matriz& distancias = solver.mision().distancias();
         std::vector<int> ordenGeometrico = mejorOrdenSinRecargas(distancias, solver.mision().claveBase(), clientes);
         double costoGeometrico = costoReal(solver.planificador(), ordenGeometrico);
