@@ -267,7 +267,7 @@ CasoJuzgado juzgarEscenario(const Escenario& s, const std::string& carpetaRutas)
     return {filas, describirEscenario(s, solver)};
 }
 
-// Progreso en consola: una línea por caso y el motivo de cada ruta que no dio OK.
+// Progreso en consola: resumen por caso y motivo de cada ruta que no dio OK.
 void imprimirCaso(std::ostream& registro, size_t numero, size_t total, const Escenario& s,
                   const std::vector<FilaJuez>& filas) {
     int ok = 0;
@@ -279,10 +279,10 @@ void imprimirCaso(std::ostream& registro, size_t numero, size_t total, const Esc
         }
     }
     registro << "  [" << std::setw(2) << numero << "/" << total << "] " << std::left << std::setw(26) << s.nombre
-        << std::right << std::setw(5) << s.numClientes() << " clientes  " << ok << "/" << filas.size()
-        << " OK  mejor ";
+        << std::right << std::setw(5) << s.numClientes() << " clientes\n"
+        << "       " << ok << " de " << filas.size() << " algoritmos aprobados | Mejor distancia: ";
     if (ok > 0) {
-        registro << std::fixed << std::setprecision(2) << mejor;
+        registro << std::fixed << std::setprecision(2) << mejor << " unidades";
     } else {
         registro << "-";   // Ninguna ruta OK: no hay mejor costo que mostrar
     }

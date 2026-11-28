@@ -108,6 +108,8 @@ Búsqueda binaria de la autonomía mínima `B`:
 - Se busca sobre reales, entre 0 y el doble de la mayor distancia finita de la matriz, con 60 iteraciones fijas. Hace falta el doble porque un cliente lejano puede exigir ir y volver.
 - La red compara de forma exacta. La tolerancia de 1e-6 solo se usa al simular la batería tramo a tramo, en el planificador y en el juez; así la autonomía mínima siempre deja ese margen a la simulación.
 
+En el análisis de la consola, un DFS desde la base omite cada estación crítica por turno y muestra qué estaciones antes alcanzables se aíslan. El recorrido cuesta O(R²) en tiempo y O(R) en espacio por estación crítica, con R puntos de recarga incluida la base. La red mínima de soporte que se imprime después usa las distancias de vuelo entre los puntos conectados por geometría y se calcula sin el límite de batería.
+
 Los escenarios generados usan como batería la autonomía mínima × 1,2, redondeada hacia arriba: todos los clientes se pueden atender y aun así hacen falta recargas.
 
 ## 5. Programa y juez
@@ -147,6 +149,7 @@ Juez:
 - `gap_mejor` es el porcentaje sobre la ruta OK más corta del caso. En Small y en los adversariales esa ruta es la del exacto, que ninguna heurística puede mejorar (§3): ahí `gap_mejor` es la distancia al óptimo conocido. En Medium, Large y Extreme no hay óptimo conocido y la referencia es la mejor técnica de la corrida, así que `gap_mejor` compara técnicas entre sí pero no mide la distancia al óptimo. No se guardan soluciones de referencia aparte: la del exacto ya cubre Small.
 - `gap_cota` es el porcentaje sobre el árbol de expansión mínima de la base y los clientes atendibles, que nunca supera al óptimo; es un máximo garantizado de cuánto se aleja la ruta del óptimo.
 - Ranking por categoría: más casos OK, luego menor gap medio y, con empate, el nombre del algoritmo. El tiempo medio se informa pero no ordena: los empates de gap aparecen cuando dos técnicas dan las mismas rutas, y entonces sus tiempos difieren en microsegundos que cambian entre corridas. Un margen de tolerancia en el tiempo tampoco sirve, porque no es transitivo y el ordenamiento lo exige.
+- La consola muestra «Casos aprobados» como aprobados de los ejecutados por ese algoritmo dentro de la categoría. La «Brecha media» es el promedio del gap frente a la mejor ruta OK de cada escenario. Si el algoritmo no tiene casos OK, la consola presenta ambos promedios con un guion.
 - Salidas: `output/judge/results.csv`, `output/judge/ranking.csv`, `output/judge/escenarios.csv` y una ruta por caso y algoritmo en `output/judge/routes/` (formatos en §6).
 - `escenarios.csv` describe cada escenario, sin depender del algoritmo: tamaño del grafo de navegación, tiempo de preparación, autonomía mínima, red mínima de soporte, estaciones críticas y excluidos por motivo. Sirve para comparar escenarios entre sí, por ejemplo el costo de la red mínima de soporte o cómo crece el grafo con la entrada. Se calcula después de las rutas del caso, así que no suma a su tiempo ni a su memoria.
 
